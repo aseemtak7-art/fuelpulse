@@ -3,7 +3,7 @@
 // Update apkUrl whenever you release a new version or host the APK directly
 // (e.g., "./FuelPulse-v2.2.0.apk", a GitHub Releases link, or a public Google Drive link).
 const DOWNLOAD_CONFIG = {
-  apkUrl: "https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk",
+  apkUrl: "https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.2.0.apk",
   sha256: "75852aec52f098c2c3e47d359912b4037ab0b5c321c1cf6778ad74f63c8dc7ac",
   version: "v2.2.0"
 };

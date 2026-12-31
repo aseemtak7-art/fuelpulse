@@ -11,11 +11,11 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
-| **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk) |
-| **`v2.1.0`** | 30 Dec 2026, 10:21 PM IST | `5` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.1.0/FuelPulse-v2.1.0.apk) |
-| **`v2.0.0`** | 30 Dec 2026, 9:44 PM IST | `4` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.0.0/FuelPulse-v2.0.0.apk) |
-| **`v1.2.0`** | 30 Dec 2026, 8:53 PM IST | `3` | `35` (Android 15) | 15.8 MiB (16.5 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v1.2.0/FuelPulse-v1.2.0.apk) |
-| **`v1.1.0`** | 30 Dec 2026, 8:37 PM IST | `2` | `35` (Android 15) | 15.7 MiB (16.5 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v1.1.0/FuelPulse-v1.1.0.apk) |
+| **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.2.0.apk) |
+| **`v2.1.0`** | 30 Dec 2026, 10:21 PM IST | `5` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.1.0.apk) |
+| **`v2.0.0`** | 30 Dec 2026, 9:44 PM IST | `4` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.0.0.apk) |
+| **`v1.2.0`** | 30 Dec 2026, 8:53 PM IST | `3` | `35` (Android 15) | 15.8 MiB (16.5 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v1.2.0.apk) |
+| **`v1.1.0`** | 30 Dec 2026, 8:37 PM IST | `2` | `35` (Android 15) | 15.7 MiB (16.5 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v1.1.0.apk) |
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
