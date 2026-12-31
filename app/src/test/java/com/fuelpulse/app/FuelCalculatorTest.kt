@@ -163,6 +163,9 @@ class FuelCalculatorTest {
         assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 8f, stepDistanceMeters = 1.5, computedSpeedKmh = 4.0))
         // Impossible spike rejected
         assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 8f, stepDistanceMeters = 500.0, computedSpeedKmh = 260.0))
+        // Auto-ride starts at >= 5 km/h with clean lower stop threshold
+        assertEquals(5.0, FuelCalculator.RIDE_START_SPEED_KMH, 0.01)
+        assertTrue(FuelCalculator.RIDE_STOP_SPEED_KMH < FuelCalculator.RIDE_START_SPEED_KMH)
     }
 
     @Test

@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.6.1`** | 31 Dec 2026, 5:31 PM IST | `11` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.6.1.apk) |
 | **`v2.6.0`** | 31 Dec 2026, 5:24 PM IST | `10` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.6.0.apk) |
 | **`v2.5.0`** | 31 Dec 2026, 3:15 PM IST | `9` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.5.0.apk) |
 | **`v2.4.0`** | 31 Dec 2026, 2:49 PM IST | `8` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.4.0.apk) |
@@ -22,6 +23,12 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.6.1` — 5 km/h Auto-Ride Detection Trigger *(31 Dec 2026, 5:31 PM IST)*
+- **Lower Auto-Ride Trigger Speed (`5 km/h`):** Lowered `RIDE_START_SPEED_KMH` from `12 km/h` to **`5 km/h`** (with `RIDE_STOP_SPEED_KMH = 3 km/h` stop hysteresis) so moving at `≥ 5 km/h` automatically starts ride detection and live odometer updates.
+- **Updated UI & Notification Text:** Updated Ride Tracker status badge, toggle subtitle, and ongoing GPS notification from `≥12 km/h` to `≥5 km/h`.
+- **Verification:** `FuelCalculatorTest` — 11/11 passed.
+- **SHA-256:** `eebfd894bff849644e49d609ff7f10b27714897527d60f09c34b7ebd61eeaa6d`
 
 ## `v2.6.0` — Live Auto-Updating GPS Odometer *(31 Dec 2026, 5:24 PM IST)*
 - **Automatic Live Odometer Sync (Every 50 m):** Set your odometer once (e.g., `22866 km`) and as you ride, GPS automatically increments your odometer in Room DB every **50 m** — zero manual updating needed (`22866 km` → `22871 km` mid-trip → `22872 km` after 6 km complete).

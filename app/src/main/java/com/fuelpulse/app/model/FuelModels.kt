@@ -170,8 +170,8 @@ object FuelCalculator {
 
     private const val DAY_MS = 86_400_000L
 
-    const val RIDE_START_SPEED_KMH = 12.0
-    const val RIDE_STOP_SPEED_KMH = 5.0
+    const val RIDE_START_SPEED_KMH = 5.0
+    const val RIDE_STOP_SPEED_KMH = 3.0
     const val MAX_PLAUSIBLE_SPEED_KMH = 190.0
     const val MAX_GPS_ACCURACY_METERS = 35.0
     const val MIN_STEP_DISTANCE_METERS = 4.0

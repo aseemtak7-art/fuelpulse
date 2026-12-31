@@ -218,7 +218,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             speedKmh = 0.0
         }
 
-        // Auto-detect ride start when moving faster than walking (~12 km/h) twice in a row
+        // Auto-detect ride start when moving >= 5 km/h twice in a row
         if (!rideActive) {
             if (accuracy <= FuelCalculator.MAX_GPS_ACCURACY_METERS &&
                 speedKmh >= FuelCalculator.RIDE_START_SPEED_KMH
@@ -468,7 +468,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             val odoPart = st.liveOdometerKm?.let { " · Odo: ${it.roundToInt()} km" } ?: ""
             "Trip: ${"%.2f".format(tripDistanceMeters / 1000.0)} km$odoPart"
         } else {
-            "Waiting for speed >= 12 km/h to auto-update odometer"
+            "Waiting for speed >= 5 km/h to auto-update odometer"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)

@@ -102,7 +102,7 @@ fun RideTrackerScreen(
         liveState.isRidingDetected ->
             if (hinglish) "RIDING DETECTED · Auto tracking" else "RIDING DETECTED · Auto tracking"
         liveState.isServiceRunning ->
-            if (hinglish) "AUTO-DETECT ON · Speed ≥12 km/h par shuru" else "AUTO-DETECT READY · Starts at ≥12 km/h"
+            if (hinglish) "AUTO-DETECT ON · Speed ≥5 km/h par shuru" else "AUTO-DETECT READY · Starts at ≥5 km/h"
         else ->
             if (hinglish) "Auto-Ride Tracking OFF" else "Auto-Ride Tracking OFF"
     }
@@ -149,9 +149,9 @@ fun RideTrackerScreen(
                     )
                     Text(
                         text = if (hinglish) {
-                            "Speed ≥12 km/h hote hi GPS apne aap km track & save karega"
+                            "Speed ≥5 km/h hote hi GPS apne aap km track & save karega"
                         } else {
-                            "Automatically detects riding ≥12 km/h and logs distance"
+                            "Automatically detects movement ≥5 km/h and logs distance"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
