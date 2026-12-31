@@ -175,6 +175,13 @@ object FuelCalculator {
     const val MAX_PLAUSIBLE_SPEED_KMH = 190.0
     const val MAX_GPS_ACCURACY_METERS = 35.0
     const val MIN_STEP_DISTANCE_METERS = 4.0
+    const val ODOMETER_FLUSH_STEP_METERS = 50.0
+
+    /** Compute how many km need to be flushed to the persisted odometer without double-counting. */
+    fun computeOdometerFlushDeltaKm(totalTripMeters: Double, alreadyFlushedMeters: Double): Double {
+        val deltaMeters = totalTripMeters - alreadyFlushedMeters
+        return if (deltaMeters > 0.0) deltaMeters / 1000.0 else 0.0
+    }
 
     /** Convert rupees paid and fuel rate into liters cleanly. */
     fun rupeesToLiters(amountRupees: Double, pricePerLiter: Double): Double {

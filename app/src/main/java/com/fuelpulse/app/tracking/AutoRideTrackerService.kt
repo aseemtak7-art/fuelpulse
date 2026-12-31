@@ -37,6 +37,8 @@ data class LiveRideState(
     val currentSpeedKmh: Double = 0.0,
     val maxSpeedKmh: Double = 0.0,
     val currentTripKm: Double = 0.0,
+    val flushedTripKm: Double = 0.0,
+    val liveOdometerKm: Double? = null,
     val tripDurationSec: Long = 0L,
     val gpsAccuracyMeters: Float? = null,
     val stopCountdownSec: Int? = null,
@@ -71,6 +73,10 @@ class AutoRideTrackerService : Service(), LocationListener {
     private var rideStartMs = 0L
     private var lastMovingMs = 0L
     private var tripDistanceMeters = 0.0
+    private var flushedTripMeters = 0.0
+    private var activeTripVehicleId: String? = null
+    private var latestKnownOdometerKm: Double? = null
+    private var lowFuelNotifiedThisTrip = false
     private var maxSpeedKmh = 0.0
     private var speedSumKmh = 0.0
     private var speedSamples = 0
@@ -81,6 +87,29 @@ class AutoRideTrackerService : Service(), LocationListener {
         repo = FuelRepository(this)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         ensureChannel()
+    }
+
+    private fun resolveActiveVehicleId(): String {
+        val vehicles = repo.loadVehicles()
+        return repo.loadActiveVehicleId()
+            ?.takeIf { id -> vehicles.any { it.id == id } }
+            ?: vehicles.first().id
+    }
+
+    private fun beginRideSession(autoDetected: Boolean, now: Long, initialSpeedKmh: Double) {
+        rideActive = true
+        autoDetectedCurrentTrip = autoDetected
+        rideStartMs = now
+        lastMovingMs = now
+        tripDistanceMeters = 0.0
+        flushedTripMeters = 0.0
+        lowFuelNotifiedThisTrip = false
+        val targetId = resolveActiveVehicleId()
+        activeTripVehicleId = targetId
+        latestKnownOdometerKm = repo.loadManualOdometer(targetId)
+        maxSpeedKmh = initialSpeedKmh
+        speedSumKmh = initialSpeedKmh
+        speedSamples = if (initialSpeedKmh > 0.0) 1 else 0
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,20 +125,22 @@ class AutoRideTrackerService : Service(), LocationListener {
                 return START_STICKY
             }
             ACTION_DISCARD -> {
+                val targetId = activeTripVehicleId
+                if (rideActive && targetId != null && flushedTripMeters > 0.0) {
+                    val restored = repo.rollbackOdometer(targetId, flushedTripMeters / 1000.0)
+                    latestKnownOdometerKm = restored
+                    RideTrackerBus.update {
+                        it.copy(lastSavedSummary = "Trip discarded · Odo: ${restored.roundToInt()} km")
+                    }
+                }
                 resetTripCounters()
                 updateNotification()
                 return START_STICKY
             }
             ACTION_MANUAL_START -> {
                 if (!rideActive) {
-                    rideActive = true
-                    autoDetectedCurrentTrip = false
-                    rideStartMs = System.currentTimeMillis()
-                    lastMovingMs = rideStartMs
-                    tripDistanceMeters = 0.0
-                    maxSpeedKmh = 0.0
-                    speedSumKmh = 0.0
-                    speedSamples = 0
+                    lastLocation = null
+                    beginRideSession(autoDetected = false, now = System.currentTimeMillis(), initialSpeedKmh = 0.0)
                 }
             }
         }
@@ -194,14 +225,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             ) {
                 consecutiveMovingSamples++
                 if (consecutiveMovingSamples >= 2) {
-                    rideActive = true
-                    autoDetectedCurrentTrip = true
-                    rideStartMs = now
-                    lastMovingMs = now
-                    tripDistanceMeters = 0.0
-                    maxSpeedKmh = speedKmh
-                    speedSumKmh = speedKmh
-                    speedSamples = 1
+                    beginRideSession(autoDetected = true, now = now, initialSpeedKmh = speedKmh)
                 }
             } else {
                 consecutiveMovingSamples = 0
@@ -215,6 +239,7 @@ class AutoRideTrackerService : Service(), LocationListener {
                     speedSumKmh += speedKmh
                     speedSamples++
                 }
+                maybeFlushLiveOdometer(now)
             }
 
             if (speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH) {
@@ -231,6 +256,8 @@ class AutoRideTrackerService : Service(), LocationListener {
             }
 
             val durSec = if (rideActive) ((now - rideStartMs) / 1000L).coerceAtLeast(0L) else 0L
+            val unflushedKm = FuelCalculator.computeOdometerFlushDeltaKm(tripDistanceMeters, flushedTripMeters)
+            val liveOdo = latestKnownOdometerKm?.let { it + unflushedKm }
             RideTrackerBus.update {
                 it.copy(
                     isServiceRunning = true,
@@ -238,6 +265,8 @@ class AutoRideTrackerService : Service(), LocationListener {
                     currentSpeedKmh = speedKmh,
                     maxSpeedKmh = maxSpeedKmh,
                     currentTripKm = tripDistanceMeters / 1000.0,
+                    flushedTripKm = flushedTripMeters / 1000.0,
+                    liveOdometerKm = if (rideActive) liveOdo else null,
                     tripDurationSec = durSec,
                     gpsAccuracyMeters = accuracy,
                     stopCountdownSec = countdown,
@@ -263,18 +292,58 @@ class AutoRideTrackerService : Service(), LocationListener {
         updateNotification()
     }
 
+    private fun maybeFlushLiveOdometer(now: Long) {
+        val pendingMeters = tripDistanceMeters - flushedTripMeters
+        if (pendingMeters < FuelCalculator.ODOMETER_FLUSH_STEP_METERS) return
+
+        val targetId = activeTripVehicleId ?: resolveActiveVehicleId().also { activeTripVehicleId = it }
+        val deltaKm = FuelCalculator.computeOdometerFlushDeltaKm(tripDistanceMeters, flushedTripMeters)
+        if (deltaKm <= 0.0) return
+
+        val updatedOdo = repo.incrementOdometer(targetId, deltaKm)
+        flushedTripMeters = tripDistanceMeters
+        latestKnownOdometerKm = updatedOdo
+
+        // Live km-based low-fuel warning as soon as remaining range crosses the threshold mid-ride
+        if (!lowFuelNotifiedThisTrip && repo.isRemindersEnabled()) {
+            val activeVehicle = repo.loadVehicles().firstOrNull { it.id == targetId } ?: return
+            val analytics = FuelCalculator.analyze(
+                vehicle = activeVehicle,
+                entries = repo.loadEntries(),
+                manualOdometerKm = updatedOdo,
+                trips = repo.loadTrips(),
+                nowMs = now
+            )
+            if (analytics.status == RefuelStatus.REFUEL_TODAY) {
+                lowFuelNotifiedThisTrip = true
+                val warnKm = activeVehicle.reserveWarningKm.roundToInt()
+                val body = if (repo.isHinglish()) {
+                    "Sirf ~${analytics.remainingKm.roundToInt()} km bacha hai (alert: $warnKm km) · Odo: ${updatedOdo.roundToInt()} km. Petrol bharwa lo!"
+                } else {
+                    "Only ~${analytics.remainingKm.roundToInt()} km left (alert at $warnKm km) · Odo: ${updatedOdo.roundToInt()} km. Time to refuel!"
+                }
+                RefuelReminderScheduler.showNotificationNow(
+                    this,
+                    "Petrol Warning: ${activeVehicle.name}",
+                    body
+                )
+            }
+        }
+    }
+
     private fun finalizeTripIfWorthSaving(minKm: Double) {
         val distKm = tripDistanceMeters / 1000.0
+        val remainingDeltaKm = FuelCalculator.computeOdometerFlushDeltaKm(tripDistanceMeters, flushedTripMeters)
+        val activeId = activeTripVehicleId ?: resolveActiveVehicleId()
+
         if (rideActive && distKm >= minKm) {
             val vehicles = repo.loadVehicles()
-            val activeId = repo.loadActiveVehicleId()
-                ?.takeIf { id -> vehicles.any { it.id == id } }
-                ?: vehicles.first().id
+            val targetId = activeId.takeIf { id -> vehicles.any { it.id == id } } ?: vehicles.first().id
             val now = System.currentTimeMillis()
             val avgSpeed = if (speedSamples > 0) speedSumKmh / speedSamples else 0.0
             val trip = TripLog(
                 id = "trip_$now",
-                vehicleId = activeId,
+                vehicleId = targetId,
                 startTimeMs = rideStartMs,
                 endTimeMs = now,
                 distanceKm = distKm,
@@ -282,8 +351,10 @@ class AutoRideTrackerService : Service(), LocationListener {
                 avgSpeedKmh = avgSpeed,
                 autoDetected = autoDetectedCurrentTrip
             )
-            val newOdo = repo.appendTripAndAdvanceOdometer(trip)
-            val activeVehicle = vehicles.firstOrNull { it.id == activeId }
+            val newOdo = repo.saveTripAndFlushRemainingOdometer(trip, remainingDeltaKm)
+            flushedTripMeters = tripDistanceMeters
+            latestKnownOdometerKm = newOdo
+            val activeVehicle = vehicles.firstOrNull { it.id == targetId }
             if (activeVehicle != null) {
                 val analytics = FuelCalculator.analyze(
                     vehicle = activeVehicle,
@@ -298,18 +369,29 @@ class AutoRideTrackerService : Service(), LocationListener {
                     repo.isRemindersEnabled(),
                     repo.isHinglish()
                 )
-                if (analytics.status == RefuelStatus.REFUEL_TODAY && repo.isRemindersEnabled()) {
+                if (analytics.status == RefuelStatus.REFUEL_TODAY && repo.isRemindersEnabled() && !lowFuelNotifiedThisTrip) {
+                    val warnKm = activeVehicle.reserveWarningKm.roundToInt()
+                    val body = if (repo.isHinglish()) {
+                        "Trip saved (+${"%.2f".format(distKm)} km · Odo: ${newOdo.roundToInt()} km). Sirf ~${analytics.remainingKm.roundToInt()} km bacha (alert: $warnKm km)!"
+                    } else {
+                        "Trip saved (+${"%.2f".format(distKm)} km · Odo: ${newOdo.roundToInt()} km). Only ~${analytics.remainingKm.roundToInt()} km left (alert at $warnKm km)!"
+                    }
                     RefuelReminderScheduler.showNotificationNow(
                         this,
                         "Petrol Warning: ${activeVehicle.name}",
-                        "Trip saved (+${"%.2f".format(distKm)} km). Reserve aa gaya hai — aaj petrol bharwa lo!"
+                        body
                     )
                 }
             }
             RideTrackerBus.update {
-                it.copy(lastSavedSummary = "Auto-saved +${"%.2f".format(distKm)} km")
+                it.copy(lastSavedSummary = "Auto-saved +${"%.2f".format(distKm)} km · Odo: ${newOdo.roundToInt()} km")
             }
             RideTrackerBus.notifyTripSaved()
+        } else if (rideActive && remainingDeltaKm > 0.0) {
+            // Preserve real movement on the odometer even if the short stop stayed below TripLog minKm
+            val newOdo = repo.incrementOdometer(activeId, remainingDeltaKm)
+            flushedTripMeters = tripDistanceMeters
+            latestKnownOdometerKm = newOdo
         }
         resetTripCounters()
     }
@@ -318,6 +400,9 @@ class AutoRideTrackerService : Service(), LocationListener {
         rideActive = false
         consecutiveMovingSamples = 0
         tripDistanceMeters = 0.0
+        flushedTripMeters = 0.0
+        activeTripVehicleId = null
+        lowFuelNotifiedThisTrip = false
         maxSpeedKmh = 0.0
         speedSumKmh = 0.0
         speedSamples = 0
@@ -325,6 +410,8 @@ class AutoRideTrackerService : Service(), LocationListener {
             it.copy(
                 isRidingDetected = false,
                 currentTripKm = 0.0,
+                flushedTripKm = 0.0,
+                liveOdometerKm = null,
                 tripDurationSec = 0L,
                 maxSpeedKmh = 0.0,
                 stopCountdownSec = null
@@ -378,9 +465,10 @@ class AutoRideTrackerService : Service(), LocationListener {
             "FuelPulse Auto-Ride Ready"
         }
         val text = if (rideActive) {
-            "Trip: ${"%.2f".format(tripDistanceMeters / 1000.0)} km · Auto-saves when stopped"
+            val odoPart = st.liveOdometerKm?.let { " · Odo: ${it.roundToInt()} km" } ?: ""
+            "Trip: ${"%.2f".format(tripDistanceMeters / 1000.0)} km$odoPart"
         } else {
-            "Waiting for bike/car speed >= 12 km/h to auto-track km"
+            "Waiting for speed >= 12 km/h to auto-update odometer"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)

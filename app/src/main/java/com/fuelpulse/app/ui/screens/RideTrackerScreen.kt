@@ -68,6 +68,7 @@ import kotlin.math.roundToInt
 @Composable
 fun RideTrackerScreen(
     vehicleName: String,
+    currentOdometerKm: Double,
     dailyKmUsed: Double,
     dailyKmFromGps: Boolean,
     todayTrackedKm: Double,
@@ -264,6 +265,56 @@ fun RideTrackerScreen(
                     MiniMetric("TRIP", "${"%.2f".format(liveState.currentTripKm)} km")
                     MiniMetric("TIME", formatElapsed(liveState.tripDurationSec))
                     MiniMetric("MAX", "${liveState.maxSpeedKmh.roundToInt()} km/h")
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Live Auto-Updating Odometer Banner
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (liveState.isRidingDetected) SafeEmerald.copy(alpha = 0.14f) else AsphaltCardHigh
+                        )
+                        .border(
+                            1.dp,
+                            if (liveState.isRidingDetected) SafeEmerald.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.06f),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (liveState.isRidingDetected) {
+                                if (hinglish) "AUTO ODOMETER (LIVE)" else "AUTO ODOMETER (LIVE)"
+                            } else {
+                                if (hinglish) "CURRENT ODOMETER" else "CURRENT ODOMETER"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (liveState.isRidingDetected) SafeEmerald else TextMuted
+                        )
+                        Text(
+                            text = if (hinglish) {
+                                "Trip ke saath km apne aap badhta rehta hai"
+                            } else {
+                                "Auto-syncs every 50m to your odometer"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    Text(
+                        text = if (liveState.isRidingDetected) {
+                            "${"%.2f".format(currentOdometerKm)} km"
+                        } else {
+                            "${currentOdometerKm.roundToInt()} km"
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (liveState.isRidingDetected) SafeEmerald else FuelAmber
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))

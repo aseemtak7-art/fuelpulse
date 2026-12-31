@@ -100,6 +100,40 @@ class FuelCalculatorTest {
     }
 
     @Test
+    fun liveOdometerFlush_advances22866To22872WithoutDoubleCounting() {
+        var storedOdoKm = 22_866.0
+        var totalTripMeters = 0.0
+        var flushedMeters = 0.0
+
+        // Simulate travelling 6.0 km in 50m GPS chunks
+        repeat(100) {
+            totalTripMeters += 50.0
+            val deltaKm = FuelCalculator.computeOdometerFlushDeltaKm(totalTripMeters, flushedMeters)
+            storedOdoKm += deltaKm
+            flushedMeters = totalTripMeters
+        }
+        // At 5 km mid-trip, stored odometer is already 22871.0 km!
+        assertEquals(22_871.0, storedOdoKm, 0.001)
+
+        // Travel final 1.0 km (including a 35m tail below 50m flush threshold)
+        totalTripMeters += 965.0
+        val midFlush = FuelCalculator.computeOdometerFlushDeltaKm(totalTripMeters, flushedMeters)
+        storedOdoKm += midFlush
+        flushedMeters = totalTripMeters
+
+        totalTripMeters += 35.0
+        // Finalize flushes only the remaining 35m (0.035 km)
+        val remainingDeltaKm = FuelCalculator.computeOdometerFlushDeltaKm(totalTripMeters, flushedMeters)
+        assertEquals(0.035, remainingDeltaKm, 0.0001)
+        storedOdoKm += remainingDeltaKm
+        flushedMeters = totalTripMeters
+
+        // Total odometer is exact 22872.0 km with zero double-counting
+        assertEquals(22_872.0, storedOdoKm, 0.001)
+        assertEquals(0.0, FuelCalculator.computeOdometerFlushDeltaKm(totalTripMeters, flushedMeters), 0.0001)
+    }
+
+    @Test
     fun analyze_returnsNeedsDataWhenNoEntries() {
         val result = FuelCalculator.analyze(testBike, emptyList(), manualOdometerKm = null)
         assertEquals(RefuelStatus.NEEDS_DATA, result.status)

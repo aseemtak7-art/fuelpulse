@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.6.0`** | 31 Dec 2026, 5:24 PM IST | `10` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.6.0.apk) |
 | **`v2.5.0`** | 31 Dec 2026, 3:15 PM IST | `9` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.5.0.apk) |
 | **`v2.4.0`** | 31 Dec 2026, 2:49 PM IST | `8` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.4.0.apk) |
 | **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk) |
@@ -21,6 +22,14 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.6.0` — Live Auto-Updating GPS Odometer *(31 Dec 2026, 5:24 PM IST)*
+- **Automatic Live Odometer Sync (Every 50 m):** Set your odometer once (e.g., `22866 km`) and as you ride, GPS automatically increments your odometer in Room DB every **50 m** — zero manual updating needed (`22866 km` → `22871 km` mid-trip → `22872 km` after 6 km complete).
+- **Zero Double-Counting & Safe Rollback:** Uses atomic SQL odometer increments (`incrementOdometer`) and flushes only the un-flushed remainder when saving a trip. Discarding an active trip cleanly rolls back the flushed distance.
+- **Live Display Everywhere:** Updated **Dashboard** (`ODOMETER · GPS LIVE` with `0.1 km` precision), **Ride Tracker** (new `AUTO ODOMETER (LIVE)` card), and the **ongoing ride notification** (`Trip: X.XX km · Odo: X km`).
+- **One-Shot Live Fuel Warning Mid-Ride:** Automatically triggers the km-based Petrol Warning notification right when remaining range crosses your threshold during a ride.
+- **Verification:** `FuelCalculatorTest` — 11/11 passed (includes `22866 → 22871 → 22872` zero double-counting test).
+- **SHA-256:** `9e6c96cea086be8c15bca95c936a26daafe18a944c2460f9394ff328579fb27a`
 
 ## `v2.5.0` — Kilometer-Based Refuel Alerts & Editable Avg Mileage *(31 Dec 2026, 3:15 PM IST)*
 - **KM-Based Petrol Warning (No Longer Liter-Based):** Refuel alerts (`REFUEL_TODAY` & `LOW_SOON`) now trigger purely based on **remaining kilometers** (`reserveWarningKm`, default **10 km**) instead of liter reserve. Example: at **45 km/L** average with **10 km** alert, 60 km left stays **Safe**, 20 km left shows **Plan Refuel Soon**, and ≤10 km left triggers **Refuel Today!**.

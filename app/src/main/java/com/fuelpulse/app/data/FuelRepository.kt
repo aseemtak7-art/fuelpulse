@@ -122,13 +122,30 @@ class FuelRepository(context: Context) {
         vehicleDao.getById(vehicleId)?.currentOdometerKm
     }
 
-    fun appendTripAndAdvanceOdometer(trip: TripLog): Double = runBlocking {
-        tripDao.upsert(trip.toEntity())
-        val currentOdo = vehicleDao.getById(trip.vehicleId)?.currentOdometerKm ?: 0.0
-        val newOdo = currentOdo + trip.distanceKm
-        vehicleDao.updateOdometer(trip.vehicleId, newOdo)
-        newOdo
+    fun incrementOdometer(vehicleId: String, deltaKm: Double): Double = runBlocking {
+        if (deltaKm > 0.0) {
+            vehicleDao.incrementOdometer(vehicleId, deltaKm)
+        }
+        vehicleDao.getById(vehicleId)?.currentOdometerKm ?: 0.0
     }
+
+    fun rollbackOdometer(vehicleId: String, deltaKm: Double): Double = runBlocking {
+        if (deltaKm > 0.0) {
+            vehicleDao.decrementOdometerClamped(vehicleId, deltaKm)
+        }
+        vehicleDao.getById(vehicleId)?.currentOdometerKm ?: 0.0
+    }
+
+    fun saveTripAndFlushRemainingOdometer(trip: TripLog, remainingDeltaKm: Double): Double = runBlocking {
+        tripDao.upsert(trip.toEntity())
+        if (remainingDeltaKm > 0.0) {
+            vehicleDao.incrementOdometer(trip.vehicleId, remainingDeltaKm)
+        }
+        vehicleDao.getById(trip.vehicleId)?.currentOdometerKm ?: 0.0
+    }
+
+    fun appendTripAndAdvanceOdometer(trip: TripLog): Double =
+        saveTripAndFlushRemainingOdometer(trip, trip.distanceKm)
 
     fun loadActiveVehicleId(): String? = prefs.getString(KEY_ACTIVE_VEHICLE, null)
 

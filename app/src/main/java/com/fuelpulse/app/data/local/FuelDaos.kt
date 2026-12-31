@@ -30,6 +30,12 @@ interface VehicleDao {
     @Query("UPDATE vehicles SET currentOdometerKm = :odometerKm WHERE id = :vehicleId")
     suspend fun updateOdometer(vehicleId: String, odometerKm: Double)
 
+    @Query("UPDATE vehicles SET currentOdometerKm = currentOdometerKm + :deltaKm WHERE id = :vehicleId")
+    suspend fun incrementOdometer(vehicleId: String, deltaKm: Double)
+
+    @Query("UPDATE vehicles SET currentOdometerKm = CASE WHEN currentOdometerKm - :deltaKm < 0 THEN 0 ELSE currentOdometerKm - :deltaKm END WHERE id = :vehicleId")
+    suspend fun decrementOdometerClamped(vehicleId: String, deltaKm: Double)
+
     @Query("DELETE FROM vehicles WHERE id = :id")
     suspend fun deleteById(id: String)
 

@@ -77,6 +77,9 @@ fun DashboardScreen(
     vehicles: List<Vehicle>,
     activeVehicleId: String,
     analytics: VehicleAnalytics,
+    liveOdometerKm: Double = analytics.currentOdometerKm,
+    liveRiding: Boolean = false,
+    liveTripKm: Double = 0.0,
     hinglish: Boolean,
     hasSampleData: Boolean,
     onSelectVehicle: (String) -> Unit,
@@ -251,10 +254,18 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatTile(
-                        label = "CURRENT ODOMETER",
-                        value = "${analytics.currentOdometerKm.roundToInt()}",
-                        unit = "km total (tap to update)",
-                        accent = TextPrimary,
+                        label = if (liveRiding) "ODOMETER · GPS LIVE" else "CURRENT ODOMETER",
+                        value = if (liveRiding) {
+                            "${"%.1f".format(liveOdometerKm)}"
+                        } else {
+                            "${liveOdometerKm.roundToInt()}"
+                        },
+                        unit = if (liveRiding) {
+                            "+${"%.2f".format(liveTripKm)} km this trip"
+                        } else {
+                            "km total (tap to update)"
+                        },
+                        accent = if (liveRiding) SafeEmerald else TextPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .clickable { showOdoDialog = true }

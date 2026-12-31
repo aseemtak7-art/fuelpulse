@@ -164,23 +164,34 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                 .statusBarsPadding()
         ) {
             when (tab) {
-                FuelTab.DASHBOARD -> DashboardScreen(
-                    vehicles = state.vehicles,
-                    activeVehicleId = state.activeVehicleId,
-                    analytics = state.analytics,
-                    hinglish = state.hinglish,
-                    hasSampleData = state.hasSampleData,
-                    onSelectVehicle = vm::selectVehicle,
-                    onAddFillUpClick = {
-                        editingEntry = null
-                        showFillSheet = true
-                    },
-                    onOpenServiceTab = { tab = FuelTab.SERVICE },
-                    onUpdateOdometer = vm::updateCurrentOdometer,
-                    onResetDemoData = vm::resetDemoData,
-                    onTestWarning = triggerTestNotification,
-                    bottomPadding = bottomPad
-                )
+                FuelTab.DASHBOARD -> {
+                    val liveOdoKm = if (liveRide.isRidingDetected) {
+                        val pendingKm = (liveRide.currentTripKm - liveRide.flushedTripKm).coerceAtLeast(0.0)
+                        state.analytics.currentOdometerKm + pendingKm
+                    } else {
+                        state.analytics.currentOdometerKm
+                    }
+                    DashboardScreen(
+                        vehicles = state.vehicles,
+                        activeVehicleId = state.activeVehicleId,
+                        analytics = state.analytics,
+                        liveOdometerKm = liveOdoKm,
+                        liveRiding = liveRide.isRidingDetected,
+                        liveTripKm = liveRide.currentTripKm,
+                        hinglish = state.hinglish,
+                        hasSampleData = state.hasSampleData,
+                        onSelectVehicle = vm::selectVehicle,
+                        onAddFillUpClick = {
+                            editingEntry = null
+                            showFillSheet = true
+                        },
+                        onOpenServiceTab = { tab = FuelTab.SERVICE },
+                        onUpdateOdometer = vm::updateCurrentOdometer,
+                        onResetDemoData = vm::resetDemoData,
+                        onTestWarning = triggerTestNotification,
+                        bottomPadding = bottomPad
+                    )
+                }
 
                 FuelTab.FUEL_LOG -> HistoryScreen(
                     vehicleName = state.analytics.vehicle.name,
@@ -206,24 +217,33 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     bottomPadding = bottomPad
                 )
 
-                FuelTab.RIDE -> RideTrackerScreen(
-                    vehicleName = state.analytics.vehicle.name,
-                    dailyKmUsed = state.analytics.dailyKmUsed,
-                    dailyKmFromGps = state.analytics.dailyKmFromGps,
-                    todayTrackedKm = state.analytics.todayTrackedKm,
-                    autoTrackingEnabled = state.autoTrackingEnabled,
-                    liveState = liveRide,
-                    trips = state.tripsForActiveVehicle,
-                    hinglish = state.hinglish,
-                    onToggleAutoTracking = { enable ->
-                        if (enable) requestLocationAndStart(false) else vm.setAutoTrackingEnabled(false)
-                    },
-                    onStartManualRide = { requestLocationAndStart(true) },
-                    onSaveTripNow = vm::saveActiveRideNow,
-                    onDiscardTrip = vm::discardActiveRide,
-                    onDeleteTrip = vm::deleteTrip,
-                    bottomPadding = bottomPad
-                )
+                FuelTab.RIDE -> {
+                    val liveOdoKm = if (liveRide.isRidingDetected) {
+                        val pendingKm = (liveRide.currentTripKm - liveRide.flushedTripKm).coerceAtLeast(0.0)
+                        state.analytics.currentOdometerKm + pendingKm
+                    } else {
+                        state.analytics.currentOdometerKm
+                    }
+                    RideTrackerScreen(
+                        vehicleName = state.analytics.vehicle.name,
+                        currentOdometerKm = liveOdoKm,
+                        dailyKmUsed = state.analytics.dailyKmUsed,
+                        dailyKmFromGps = state.analytics.dailyKmFromGps,
+                        todayTrackedKm = state.analytics.todayTrackedKm,
+                        autoTrackingEnabled = state.autoTrackingEnabled,
+                        liveState = liveRide,
+                        trips = state.tripsForActiveVehicle,
+                        hinglish = state.hinglish,
+                        onToggleAutoTracking = { enable ->
+                            if (enable) requestLocationAndStart(false) else vm.setAutoTrackingEnabled(false)
+                        },
+                        onStartManualRide = { requestLocationAndStart(true) },
+                        onSaveTripNow = vm::saveActiveRideNow,
+                        onDiscardTrip = vm::discardActiveRide,
+                        onDeleteTrip = vm::deleteTrip,
+                        bottomPadding = bottomPad
+                    )
+                }
 
                 FuelTab.GARAGE -> GarageScreen(
                     vehicles = state.vehicles,
