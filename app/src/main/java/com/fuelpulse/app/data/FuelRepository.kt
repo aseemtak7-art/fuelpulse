@@ -58,9 +58,16 @@ class FuelRepository(context: Context) {
 
     suspend fun upsertFuelLog(entry: FillUpEntry) {
         fuelDao.upsert(entry.toEntity())
-        val current = vehicleDao.getById(entry.vehicleId)?.currentOdometerKm ?: 0.0
-        if (entry.odometerKm > current) {
-            vehicleDao.updateOdometer(entry.vehicleId, entry.odometerKm)
+        val existingVehicle = vehicleDao.getById(entry.vehicleId) ?: return
+        val newOdo = maxOf(existingVehicle.currentOdometerKm, entry.odometerKm)
+        val newRate = if (entry.pricePerLiter in 20.0..500.0) entry.pricePerLiter else existingVehicle.defaultPricePerLiter
+        if (newOdo != existingVehicle.currentOdometerKm || newRate != existingVehicle.defaultPricePerLiter) {
+            vehicleDao.update(
+                existingVehicle.copy(
+                    currentOdometerKm = newOdo,
+                    defaultPricePerLiter = newRate
+                )
+            )
         }
     }
 

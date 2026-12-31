@@ -26,6 +26,7 @@ class FuelCalculatorTest {
     @Test
     fun rupeesToLiters_convertsAccurately() {
         assertEquals(5.0, FuelCalculator.rupeesToLiters(500.0, 100.0), 0.001)
+        assertEquals(1.33, FuelCalculator.rupeesToLiters(150.0, 112.78), 0.005)
         assertEquals(0.0, FuelCalculator.rupeesToLiters(500.0, 0.0), 0.001)
     }
 

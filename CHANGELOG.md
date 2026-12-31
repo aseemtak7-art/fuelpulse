@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.4.0`** | 31 Dec 2026, 2:49 PM IST | `8` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.4.0.apk) |
 | **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk) |
 | **`v2.1.0`** | 30 Dec 2026, 10:21 PM IST | `5` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.1.0/FuelPulse-v2.1.0.apk) |
 | **`v2.0.0`** | 30 Dec 2026, 9:44 PM IST | `4` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.0.0/FuelPulse-v2.0.0.apk) |
@@ -19,6 +20,15 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.4.0` — Auto ₹ → Liter Calculator & Quick Chips *(31 Dec 2026, 2:49 PM IST)*
+- **Live Rupee-to-Liter Auto-Calculation:** Enter `Total ₹` (e.g., `150`) inside **Add Fuel**, and **FuelPulse** immediately calculates and fills the exact **Liters (L)** using your current petrol rate (e.g., `₹150 ÷ ₹112.78/L = 1.33 L`). Works bidirectionally if you type Liters or update the `Rate (₹/L)` field.
+- **Quick ₹ Chips:** One-tap `₹100`, `₹150`, `₹200`, `₹300`, `₹500`, and `₹1000` buttons for fast pump logging.
+- **Auto-Remembers Petrol Rate:** Saves your latest `Rate (₹/L)` to the vehicle profile so future fill-ups calculate accurately right away.
+- **UI Polish:** Added scrollable sheet layout for smaller phones, emerald live calculation preview box, clean Locale.US decimal sanitization, and disabled Save button guard until valid values are entered.
+- **Generic Starter Profiles:** Includes clean `My Scooter`, `My Bike`, and `My Car` defaults.
+- **Verification:** `FuelCalculatorTest` — 9/9 passed.
+- **SHA-256:** `d919ef8bb426878b110350fd231918b64495ab2479ced75069c076c6fead252d`
 
 ## `v2.2.0` — Streamlined Tracking Release *(30 Dec 2026, 10:50 PM IST)*
 - **Simplified Daily km Flow:** Removed the experimental daily distance estimator sheet and `odometer_snapshots` auto-learning table based on user feedback.
