@@ -165,7 +165,8 @@ class FuelRepository(context: Context) {
         fallbackMileageKmpl = fallbackMileageKmpl,
         serviceIntervalKm = serviceIntervalKm,
         serviceIntervalMonths = serviceIntervalMonths,
-        currentOdometerKm = currentOdometerKm
+        currentOdometerKm = currentOdometerKm,
+        reserveWarningKm = reserveWarningKm
     )
 
     private fun Vehicle.toEntity() = VehicleEntity(
@@ -179,7 +180,8 @@ class FuelRepository(context: Context) {
         fallbackMileageKmpl = fallbackMileageKmpl,
         serviceIntervalKm = serviceIntervalKm,
         serviceIntervalMonths = serviceIntervalMonths,
-        currentOdometerKm = currentOdometerKm
+        currentOdometerKm = currentOdometerKm,
+        reserveWarningKm = reserveWarningKm
     )
 
     private fun FuelLogEntity.toDomain() = FillUpEntry(

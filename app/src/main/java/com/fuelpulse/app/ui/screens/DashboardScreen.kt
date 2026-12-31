@@ -110,11 +110,15 @@ fun DashboardScreen(
         } else {
             "Predicted refuel: ${FuelCalculator.formatWarningDay(analytics.predictedRefuelDateMs)}"
         }
-        RefuelStatus.LOW_SOON -> "Near reserve · Target: ${FuelCalculator.formatWarningDay(analytics.predictedRefuelDateMs)}"
-        RefuelStatus.REFUEL_TODAY -> if (hinglish) {
-            "Average (${"%.1f".format(analytics.averageMileageKmpl)} km/L) ke hisaab se reserve aa gaya!"
+        RefuelStatus.LOW_SOON -> if (hinglish) {
+            "~${analytics.remainingKm.roundToInt()} km bacha (alert: ${analytics.vehicle.reserveWarningKm.roundToInt()} km) · Target: ${FuelCalculator.formatWarningDay(analytics.predictedRefuelDateMs)}"
         } else {
-            "Reserve reached based on ${"%.1f".format(analytics.averageMileageKmpl)} km/L avg"
+            "~${analytics.remainingKm.roundToInt()} km left (alert at ${analytics.vehicle.reserveWarningKm.roundToInt()} km) · Target: ${FuelCalculator.formatWarningDay(analytics.predictedRefuelDateMs)}"
+        }
+        RefuelStatus.REFUEL_TODAY -> if (hinglish) {
+            "Sirf ~${analytics.remainingKm.roundToInt()} km bacha hai (alert: ${analytics.vehicle.reserveWarningKm.roundToInt()} km · avg ${"%.1f".format(analytics.averageMileageKmpl)} km/L)!"
+        } else {
+            "Only ~${analytics.remainingKm.roundToInt()} km left (alert set at ${analytics.vehicle.reserveWarningKm.roundToInt()} km · ${"%.1f".format(analytics.averageMileageKmpl)} km/L avg)"
         }
         RefuelStatus.NEEDS_DATA -> if (hinglish) {
             "Aaj ka meter (km) aur petrol daal ke tracking shuru karo"

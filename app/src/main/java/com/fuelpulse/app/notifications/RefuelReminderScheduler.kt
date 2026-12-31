@@ -65,12 +65,21 @@ object RefuelReminderScheduler {
         } else {
             "Refuel Reminder: ${analytics.vehicle.name}"
         }
+        val warnKm = analytics.vehicle.reserveWarningKm.roundToInt()
         val body = if (hinglish) {
-            "Average ${"%.1f".format(analytics.averageMileageKmpl)} km/L ke hisaab se " +
-                "sirf ~${analytics.remainingKm.roundToInt()} km bacha hai. Aaj petrol bharwa lo!"
+            if (analytics.remainingKm <= analytics.vehicle.reserveWarningKm) {
+                "Sirf ~${analytics.remainingKm.roundToInt()} km bacha hai (alert: $warnKm km, avg ${"%.1f".format(analytics.averageMileageKmpl)} km/L). Aaj petrol bharwa lo!"
+            } else {
+                "Average ${"%.1f".format(analytics.averageMileageKmpl)} km/L ke hisaab se " +
+                    "ab ~${warnKm} km hi bacha hoga. Aaj petrol bharwa lo!"
+            }
         } else {
-            "At ${"%.1f".format(analytics.averageMileageKmpl)} km/L average, " +
-                "~${analytics.remainingKm.roundToInt()} km range remains. Time to refuel!"
+            if (analytics.remainingKm <= analytics.vehicle.reserveWarningKm) {
+                "Only ~${analytics.remainingKm.roundToInt()} km left (alert at $warnKm km, ${"%.1f".format(analytics.averageMileageKmpl)} km/L avg). Time to refuel!"
+            } else {
+                "At ${"%.1f".format(analytics.averageMileageKmpl)} km/L average, " +
+                    "only ~$warnKm km range remains. Time to refuel!"
+            }
         }
 
         val alertIntent = Intent(context, RefuelReminderReceiver::class.java).apply {

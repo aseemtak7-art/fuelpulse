@@ -37,7 +37,8 @@ data class Vehicle(
     val fallbackMileageKmpl: Double,
     val serviceIntervalKm: Double = 3_500.0,
     val serviceIntervalMonths: Int = 5,
-    val currentOdometerKm: Double = 0.0
+    val currentOdometerKm: Double = 0.0,
+    val reserveWarningKm: Double = 10.0
 )
 
 data class VehiclePreset(
@@ -47,7 +48,8 @@ data class VehiclePreset(
     val reserveWarningLiters: Double,
     val fallbackMileageKmpl: Double,
     val serviceIntervalKm: Double,
-    val serviceIntervalMonths: Int
+    val serviceIntervalMonths: Int,
+    val reserveWarningKm: Double = 10.0
 )
 
 object VehiclePresets {
@@ -59,7 +61,8 @@ object VehiclePresets {
             reserveWarningLiters = 1.0,
             fallbackMileageKmpl = 46.0,
             serviceIntervalKm = 3_500.0,
-            serviceIntervalMonths = 4
+            serviceIntervalMonths = 4,
+            reserveWarningKm = 10.0
         ),
         VehiclePreset(
             name = "Bike",
@@ -68,7 +71,8 @@ object VehiclePresets {
             reserveWarningLiters = 1.5,
             fallbackMileageKmpl = 55.0,
             serviceIntervalKm = 4_000.0,
-            serviceIntervalMonths = 5
+            serviceIntervalMonths = 5,
+            reserveWarningKm = 10.0
         ),
         VehiclePreset(
             name = "Car",
@@ -77,7 +81,8 @@ object VehiclePresets {
             reserveWarningLiters = 5.0,
             fallbackMileageKmpl = 16.0,
             serviceIntervalKm = 10_000.0,
-            serviceIntervalMonths = 12
+            serviceIntervalMonths = 12,
+            reserveWarningKm = 30.0
         )
     )
 }
@@ -368,9 +373,8 @@ object FuelCalculator {
         val fuelLeft = (fuelAfterLastFill - fuelUsedSinceFill).coerceIn(0.0, vehicle.tankCapacityLiters)
         val remainingKm = (fuelLeft * avgMileage).coerceAtLeast(0.0)
 
-        val reserveLiters = vehicle.reserveWarningLiters.coerceIn(0.3, vehicle.tankCapacityLiters * 0.45)
-        val usableLiters = (fuelLeft - reserveLiters).coerceAtLeast(0.0)
-        val usableKm = (usableLiters * avgMileage).coerceAtLeast(0.0)
+        val warnKm = vehicle.reserveWarningKm.coerceIn(1.0, (vehicle.tankCapacityLiters * avgMileage).coerceAtLeast(10.0))
+        val usableKm = (remainingKm - warnKm).coerceAtLeast(0.0)
         val tankPercent = (fuelLeft / vehicle.tankCapacityLiters.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
 
         val daysUntilWarning = if (resolvedDailyKm > 0.5) usableKm / resolvedDailyKm else 0.0
@@ -381,8 +385,8 @@ object FuelCalculator {
         }
 
         val status = when {
-            fuelLeft <= reserveLiters || daysUntilWarning <= 0.6 || usableKm <= resolvedDailyKm * 0.5 -> RefuelStatus.REFUEL_TODAY
-            daysUntilWarning <= 2.2 || fuelLeft <= reserveLiters * 1.65 -> RefuelStatus.LOW_SOON
+            remainingKm <= warnKm -> RefuelStatus.REFUEL_TODAY
+            remainingKm <= warnKm + (resolvedDailyKm * 0.5).coerceAtLeast(10.0) || daysUntilWarning <= 1.0 -> RefuelStatus.LOW_SOON
             else -> RefuelStatus.SAFE
         }
 

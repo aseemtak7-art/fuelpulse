@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -74,8 +76,8 @@ fun GarageScreen(
     hinglish: Boolean,
     hasSampleData: Boolean,
     onSelectVehicle: (String) -> Unit,
-    onAddVehicle: (String, VehicleType, Double, Double, Double, Double, Double, Int) -> Unit,
-    onUpdateVehicle: (String, String, VehicleType, Double, Double, Double, Double, Double, Int) -> Unit,
+    onAddVehicle: (String, VehicleType, Double, Double, Double, Double, Double, Int, Double) -> Unit,
+    onUpdateVehicle: (String, String, VehicleType, Double, Double, Double, Double, Double, Int, Double) -> Unit,
     onDeleteVehicle: (String) -> Unit,
     onToggleReminders: (Boolean) -> Unit,
     onToggleHinglish: (Boolean) -> Unit,
@@ -158,7 +160,7 @@ fun GarageScreen(
                         color = FuelAmber
                     )
                     Text(
-                        text = "Tank ${v.tankCapacityLiters} L · Reserve ${v.reserveWarningLiters} L · ₹${v.defaultPricePerLiter}/L",
+                        text = "Tank ${v.tankCapacityLiters} L · Warn at ${v.reserveWarningKm.roundToInt()} km · Avg ${v.fallbackMileageKmpl.roundToInt()} km/L · ₹${v.defaultPricePerLiter}/L",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
@@ -202,7 +204,7 @@ fun GarageScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(if (hinglish) "Refuel Day Alert" else "Refuel Day Notification", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            text = if (hinglish) "Phone restart ke baad bhi alert active rehta hai" else "Auto-alert on reserve day (reboot-safe)",
+                            text = if (hinglish) "Phone restart ke baad bhi alert active rehta hai" else "Auto-alert at km threshold (reboot-safe)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
@@ -264,8 +266,9 @@ fun GarageScreen(
         var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
         var type by remember(existing) { mutableStateOf(existing?.type ?: VehicleType.SCOOTER) }
         var tank by remember(existing) { mutableStateOf(existing?.tankCapacityLiters?.toString() ?: "5.0") }
-        var reserve by remember(existing) { mutableStateOf(existing?.reserveWarningLiters?.toString() ?: "1.0") }
-        var daily by remember(existing) { mutableStateOf(existing?.estimatedDailyKm?.toString() ?: "25") }
+        var warnKm by remember(existing) { mutableStateOf(existing?.reserveWarningKm?.roundToInt()?.toString() ?: "10") }
+        var avgMileage by remember(existing) { mutableStateOf(existing?.fallbackMileageKmpl?.roundToInt()?.toString() ?: "46") }
+        var daily by remember(existing) { mutableStateOf(existing?.estimatedDailyKm?.roundToInt()?.toString() ?: "25") }
         var price by remember(existing) { mutableStateOf(existing?.defaultPricePerLiter?.toString() ?: "104.2") }
         var svcKm by remember(existing) { mutableStateOf(existing?.serviceIntervalKm?.roundToInt()?.toString() ?: "3500") }
         var svcMonths by remember(existing) { mutableStateOf(existing?.serviceIntervalMonths?.toString() ?: "4") }
@@ -275,7 +278,10 @@ fun GarageScreen(
             containerColor = AsphaltCardHigh,
             title = { Text(if (existing != null) "Edit Vehicle" else "Add Vehicle Profile", color = TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (existing == null) {
                         Text("Quick Presets", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -286,7 +292,8 @@ fun GarageScreen(
                                         name = preset.name
                                         type = preset.type
                                         tank = preset.tankCapacityLiters.toString()
-                                        reserve = preset.reserveWarningLiters.toString()
+                                        warnKm = preset.reserveWarningKm.roundToInt().toString()
+                                        avgMileage = preset.fallbackMileageKmpl.roundToInt().toString()
                                         svcKm = preset.serviceIntervalKm.roundToInt().toString()
                                         svcMonths = preset.serviceIntervalMonths.toString()
                                     },
@@ -348,9 +355,9 @@ fun GarageScreen(
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = FuelAmber, focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary)
                         )
                         OutlinedTextField(
-                            value = reserve,
-                            onValueChange = { reserve = it },
-                            label = { Text("Warn (L)") },
+                            value = warnKm,
+                            onValueChange = { warnKm = it.filter { c -> c.isDigit() || c == '.' } },
+                            label = { Text("Warn at (km)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = FuelAmber, focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary)
@@ -358,22 +365,39 @@ fun GarageScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = daily,
-                            onValueChange = { daily = it },
-                            label = { Text("km/day") },
+                            value = avgMileage,
+                            onValueChange = { avgMileage = it.filter { c -> c.isDigit() || c == '.' } },
+                            label = { Text("Avg (km/L)") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = FuelAmber, focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary)
                         )
                         OutlinedTextField(
-                            value = price,
-                            onValueChange = { price = it },
-                            label = { Text("₹/L") },
+                            value = daily,
+                            onValueChange = { daily = it.filter { c -> c.isDigit() || c == '.' } },
+                            label = { Text("km/day") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = FuelAmber, focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary)
                         )
                     }
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it.filter { c -> c.isDigit() || c == '.' } },
+                        label = { Text("Default Petrol Rate (₹/L)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = FuelAmber, focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary)
+                    )
+                    Text(
+                        text = if (hinglish) {
+                            "Jab bachi hui range 'Warn at (km)' tak pahuchegi, tabhi Petrol Warning aayegi."
+                        } else {
+                            "Alert triggers when remaining range reaches 'Warn at (km)'."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
                 }
             },
             confirmButton = {
@@ -381,15 +405,21 @@ fun GarageScreen(
                     onClick = {
                         if (name.isNotBlank()) {
                             val tk = tank.toDoubleOrNull() ?: 5.0
-                            val rs = reserve.toDoubleOrNull() ?: 1.0
+                            val wk = warnKm.toDoubleOrNull() ?: 10.0
+                            val defaultAvg = when (type) {
+                                VehicleType.BIKE -> 55.0
+                                VehicleType.SCOOTER -> 46.0
+                                VehicleType.CAR -> 16.0
+                            }
+                            val avg = avgMileage.toDoubleOrNull() ?: defaultAvg
                             val dl = daily.toDoubleOrNull() ?: 25.0
                             val pr = price.toDoubleOrNull() ?: 104.2
                             val sk = svcKm.toDoubleOrNull() ?: 3_500.0
                             val sm = svcMonths.toIntOrNull() ?: 5
                             if (existing != null) {
-                                onUpdateVehicle(existing.id, name, type, tk, rs, dl, pr, sk, sm)
+                                onUpdateVehicle(existing.id, name, type, tk, wk, dl, pr, sk, sm, avg)
                             } else {
-                                onAddVehicle(name, type, tk, rs, dl, pr, sk, sm)
+                                onAddVehicle(name, type, tk, wk, dl, pr, sk, sm, avg)
                             }
                             showVehicleDialog = false
                         }

@@ -17,7 +17,8 @@ data class VehicleEntity(
     val fallbackMileageKmpl: Double,
     val serviceIntervalKm: Double,
     val serviceIntervalMonths: Int,
-    val currentOdometerKm: Double = 0.0
+    val currentOdometerKm: Double = 0.0,
+    val reserveWarningKm: Double = 10.0
 )
 
 @Entity(

@@ -232,8 +232,8 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     hinglish = state.hinglish,
                     hasSampleData = state.hasSampleData,
                     onSelectVehicle = vm::selectVehicle,
-                    onAddVehicle = { name, type, tank, res, daily, price, sk, sm ->
-                        vm.addVehicle(name, type, tank, res, daily, price, sk, sm)
+                    onAddVehicle = { name, type, tank, warnKm, daily, price, sk, sm, avgKmpl ->
+                        vm.addVehicle(name, type, tank, warnKm, daily, price, sk, sm, avgKmpl)
                     },
                     onUpdateVehicle = vm::updateVehicle,
                     onDeleteVehicle = vm::deleteVehicle,

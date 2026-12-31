@@ -47,7 +47,8 @@ private fun placeholderAnalytics(): VehicleAnalytics {
         estimatedDailyKm = 22.0,
         fallbackMileageKmpl = p.fallbackMileageKmpl,
         serviceIntervalKm = p.serviceIntervalKm,
-        serviceIntervalMonths = p.serviceIntervalMonths
+        serviceIntervalMonths = p.serviceIntervalMonths,
+        reserveWarningKm = p.reserveWarningKm
     )
     return FuelCalculator.analyze(v, emptyList(), 0.0, emptyList(), emptyList())
 }
@@ -239,7 +240,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         name: String,
         type: VehicleType,
         tankCapacity: Double,
-        reserveLiters: Double,
+        reserveWarningKm: Double,
         dailyKm: Double,
         pricePerLiter: Double,
         serviceIntervalKm: Double,
@@ -251,18 +252,22 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         }
     ) {
         val safeTank = tankCapacity.coerceIn(2.0, 120.0)
+        val safeMileage = fallbackMileage.coerceIn(5.0, 120.0)
+        val safeWarnKm = reserveWarningKm.coerceIn(1.0, 300.0)
+        val equivalentLiters = (safeWarnKm / safeMileage).coerceIn(0.2, safeTank * 0.45)
         val v = Vehicle(
             id = "veh_${System.currentTimeMillis()}",
             name = name.trim(),
             type = type,
             tankCapacityLiters = safeTank,
-            reserveWarningLiters = reserveLiters.coerceIn(0.4, safeTank * 0.4),
+            reserveWarningLiters = equivalentLiters,
             defaultPricePerLiter = pricePerLiter.coerceAtLeast(1.0),
             estimatedDailyKm = dailyKm.coerceIn(1.0, 400.0),
-            fallbackMileageKmpl = fallbackMileage.coerceIn(5.0, 120.0),
+            fallbackMileageKmpl = safeMileage,
             serviceIntervalKm = serviceIntervalKm.coerceIn(500.0, 50_000.0),
             serviceIntervalMonths = serviceIntervalMonths.coerceIn(1, 36),
-            currentOdometerKm = 0.0
+            currentOdometerKm = 0.0,
+            reserveWarningKm = safeWarnKm
         )
         viewModelScope.launch(Dispatchers.IO) {
             repo.upsertVehicle(v)
@@ -276,23 +281,29 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         name: String,
         type: VehicleType,
         tankCapacity: Double,
-        reserveLiters: Double,
+        reserveWarningKm: Double,
         dailyKm: Double,
         pricePerLiter: Double,
         serviceIntervalKm: Double,
-        serviceIntervalMonths: Int
+        serviceIntervalMonths: Int,
+        fallbackMileage: Double
     ) {
         val existing = uiState.value.vehicles.firstOrNull { it.id == vehicleId } ?: return
         val safeTank = tankCapacity.coerceIn(2.0, 120.0)
+        val safeMileage = fallbackMileage.coerceIn(5.0, 120.0)
+        val safeWarnKm = reserveWarningKm.coerceIn(1.0, 300.0)
+        val equivalentLiters = (safeWarnKm / safeMileage).coerceIn(0.2, safeTank * 0.45)
         val updated = existing.copy(
             name = name.trim(),
             type = type,
             tankCapacityLiters = safeTank,
-            reserveWarningLiters = reserveLiters.coerceIn(0.4, safeTank * 0.4),
+            reserveWarningLiters = equivalentLiters,
             defaultPricePerLiter = pricePerLiter.coerceAtLeast(1.0),
             estimatedDailyKm = dailyKm.coerceIn(1.0, 400.0),
+            fallbackMileageKmpl = safeMileage,
             serviceIntervalKm = serviceIntervalKm.coerceIn(500.0, 50_000.0),
-            serviceIntervalMonths = serviceIntervalMonths.coerceIn(1, 36)
+            serviceIntervalMonths = serviceIntervalMonths.coerceIn(1, 36),
+            reserveWarningKm = safeWarnKm
         )
         viewModelScope.launch(Dispatchers.IO) { repo.upsertVehicle(updated) }
     }

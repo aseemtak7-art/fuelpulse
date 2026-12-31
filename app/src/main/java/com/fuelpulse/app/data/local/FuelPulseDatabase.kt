@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
         ServiceLogEntity::class,
         TripLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class FuelPulseDatabase : RoomDatabase() {
@@ -28,6 +29,12 @@ abstract class FuelPulseDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: FuelPulseDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `vehicles` ADD COLUMN `reserveWarningKm` REAL NOT NULL DEFAULT 10.0")
+            }
+        }
 
         fun getInstance(context: Context): FuelPulseDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -41,6 +48,7 @@ abstract class FuelPulseDatabase : RoomDatabase() {
                 FuelPulseDatabase::class.java,
                 "fuelpulse.db"
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

@@ -20,7 +20,8 @@ class FuelCalculatorTest {
         reserveWarningLiters = 1.5,
         defaultPricePerLiter = 100.0,
         estimatedDailyKm = 30.0,
-        fallbackMileageKmpl = 50.0
+        fallbackMileageKmpl = 50.0,
+        reserveWarningKm = 10.0
     )
 
     @Test
@@ -47,7 +48,7 @@ class FuelCalculatorTest {
     }
 
     @Test
-    fun analyze_triggersRefuelTodayWhenAtReserveZone() {
+    fun analyze_triggersRefuelTodayByKmNotLiters() {
         val day = 86_400_000L
         val now = 100L * day
         val entries = listOf(
@@ -55,10 +56,47 @@ class FuelCalculatorTest {
             FillUpEntry("2", "bike1", now - 5 * day, odometerKm = 1250.0, liters = 5.0, pricePerLiter = 100.0, isFullTank = true)
         )
 
-        // Drove 435 km since full 10L tank at 50 km/L -> 8.7L burned -> 1.3L left (< 1.5L reserve!)
-        val result = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1685.0, nowMs = now)
-        assertEquals(RefuelStatus.REFUEL_TODAY, result.status)
-        assertTrue(result.estimatedFuelLeftLiters < testBike.reserveWarningLiters)
+        // Drove 435 km -> 65 km left (> 10 km threshold -> still SAFE, even though fuelLeft is 1.3L < 1.5L!)
+        val safeAt65 = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1685.0, nowMs = now)
+        assertEquals(RefuelStatus.SAFE, safeAt65.status)
+
+        // Drove 491 km -> 9 km left (<= 10 km threshold -> REFUEL_TODAY!)
+        val warnAt9 = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1741.0, nowMs = now)
+        assertEquals(RefuelStatus.REFUEL_TODAY, warnAt9.status)
+        assertTrue(warnAt9.remainingKm <= testBike.reserveWarningKm)
+    }
+
+    @Test
+    fun analyze_matches45KmplAnd10KmWarningExample() {
+        val day = 86_400_000L
+        val now = 100L * day
+        val scooter = Vehicle(
+            id = "sc45",
+            name = "My Scooter",
+            type = VehicleType.SCOOTER,
+            tankCapacityLiters = 5.0,
+            reserveWarningLiters = 1.0,
+            defaultPricePerLiter = 112.78,
+            estimatedDailyKm = 20.0,
+            fallbackMileageKmpl = 45.0,
+            reserveWarningKm = 10.0
+        )
+        // ₹150 @ ₹112.78/L = 1.33 L -> ~59.85 km total range at 45 km/L
+        val liters = FuelCalculator.rupeesToLiters(150.0, 112.78)
+        val entries = listOf(
+            FillUpEntry("f1", "sc45", now, odometerKm = 1000.0, liters = liters, pricePerLiter = 112.78, isFullTank = false)
+        )
+
+        val fresh = FuelCalculator.analyze(scooter, entries, manualOdometerKm = 1000.0, nowMs = now)
+        assertEquals(RefuelStatus.SAFE, fresh.status)
+        assertEquals(59.85, fresh.remainingKm, 0.5)
+
+        val soon = FuelCalculator.analyze(scooter, entries, manualOdometerKm = 1040.0, nowMs = now)
+        assertEquals(RefuelStatus.LOW_SOON, soon.status)
+
+        val critical = FuelCalculator.analyze(scooter, entries, manualOdometerKm = 1051.0, nowMs = now)
+        assertEquals(RefuelStatus.REFUEL_TODAY, critical.status)
+        assertTrue(critical.remainingKm <= 10.0)
     }
 
     @Test

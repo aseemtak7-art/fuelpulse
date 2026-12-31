@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.5.0`** | 31 Dec 2026, 3:15 PM IST | `9` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.5.0.apk) |
 | **`v2.4.0`** | 31 Dec 2026, 2:49 PM IST | `8` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.4.0.apk) |
 | **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk) |
 | **`v2.1.0`** | 30 Dec 2026, 10:21 PM IST | `5` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.1.0/FuelPulse-v2.1.0.apk) |
@@ -20,6 +21,14 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.5.0` — Kilometer-Based Refuel Alerts & Editable Avg Mileage *(31 Dec 2026, 3:15 PM IST)*
+- **KM-Based Petrol Warning (No Longer Liter-Based):** Refuel alerts (`REFUEL_TODAY` & `LOW_SOON`) now trigger purely based on **remaining kilometers** (`reserveWarningKm`, default **10 km**) instead of liter reserve. Example: at **45 km/L** average with **10 km** alert, 60 km left stays **Safe**, 20 km left shows **Plan Refuel Soon**, and ≤10 km left triggers **Refuel Today!**.
+- **Editable `Warn at (km)` & `Avg (km/L)` in Garage:** Inside **Garage → Add / Edit Vehicle**, you can now set your exact **`Warn at (km)`** threshold and vehicle **`Avg (km/L)`** (scrollable dialog for smaller screens).
+- **Safe Room Database Migration (`v1 → v2`):** Added `MIGRATION_1_2` (`reserveWarningKm REAL NOT NULL DEFAULT 10.0`) so existing logs, vehicles, and service records stay untouched after updating.
+- **Clearer Alerts & Notifications:** Dashboard banner and scheduled AlarmManager notifications now clearly display remaining km and your configured km threshold in Hinglish or English.
+- **Verification:** `FuelCalculatorTest` — 10/10 passed (includes 45 km/L + 10 km warning scenario).
+- **SHA-256:** `ccea07a43f99bffd090bdea0574d2b98279daa5b9092917f638168b07a0fe9f9`
 
 ## `v2.4.0` — Auto ₹ → Liter Calculator & Quick Chips *(31 Dec 2026, 2:49 PM IST)*
 - **Live Rupee-to-Liter Auto-Calculation:** Enter `Total ₹` (e.g., `150`) inside **Add Fuel**, and **FuelPulse** immediately calculates and fills the exact **Liters (L)** using your current petrol rate (e.g., `₹150 ÷ ₹112.78/L = 1.33 L`). Works bidirectionally if you type Liters or update the `Rate (₹/L)` field.
