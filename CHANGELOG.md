@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.7.1`** | 31 Dec 2026, 6:11 PM IST | `13` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.1.apk) |
 | **`v2.7.0`** | 31 Dec 2026, 5:48 PM IST | `12` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.0/FuelPulse-v2.7.0.apk) |
 | **`v2.6.1`** | 31 Dec 2026, 5:31 PM IST | `11` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.6.1/FuelPulse-v2.6.1.apk) |
 | **`v2.6.0`** | 31 Dec 2026, 5:24 PM IST | `10` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.6.0/FuelPulse-v2.6.0.apk) |
@@ -24,6 +25,13 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.7.1` — Faster 10 m Auto-Ride Start *(31 Dec 2026, 6:11 PM IST)*
+- **Reduced Auto-Start Displacement (`25 m → 10 m`):** Lowered `AUTO_START_MIN_DISPLACEMENT_METERS` to **`10 m`** and adjusted the accuracy multiplier (`1.5× → 0.75×`) so rides start much sooner outdoors while keeping a gentle `12–15 m` guard when indoor GPS accuracy is weak (`16–20 m`).
+- **Keeps Anti-Drift Safety Intact:** Still trusts hardware Doppler `0 km/h` speed, rejects Wi-Fi/Network jumps, requires `3` consecutive moving samples (`≥ 5 km/h`), and ignores drift inside the accuracy circle.
+- **Updated Ride Tracker UI:** Status badge and toggle description now reflect `≥5 km/h + 10m move`.
+- **Verification:** `FuelCalculatorTest` — **13/13 passed**.
+- **SHA-256:** `056df88be93be99b23191e06f435a9f74e752cf2b7d9219640f340f77fb79924`
 
 ## `v2.7.0` — Anti-Drift GPS Fix (Stops Fake Trips While Sitting Still) *(31 Dec 2026, 5:48 PM IST)*
 - **Fixed Doppler `0 km/h` Override Bug:** Previously, when the phone's GPS hardware truthfully reported `0 km/h` while stationary, the fallback calculation replaced it with fake `5–10 km/h` speed from indoor coordinate drift. `FuelCalculator.resolveSpeedKmh` now trusts hardware Doppler speed and applies a `1.8 km/h` stationary deadband.

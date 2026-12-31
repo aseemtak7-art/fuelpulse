@@ -178,7 +178,7 @@ object FuelCalculator {
     const val AUTO_START_MAX_SPEED_ACCURACY_MPS = 1.5
     const val AUTO_START_MIN_SAMPLES = 3
     const val AUTO_START_MIN_DURATION_MS = 4_000L
-    const val AUTO_START_MIN_DISPLACEMENT_METERS = 25.0
+    const val AUTO_START_MIN_DISPLACEMENT_METERS = 10.0
     const val STATIONARY_SPEED_DEADBAND_KMH = 1.8
     const val MIN_STEP_DISTANCE_METERS = 4.0
     const val ODOMETER_FLUSH_STEP_METERS = 50.0
@@ -250,7 +250,7 @@ object FuelCalculator {
         if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS) return false
         if (consecutiveSamples < AUTO_START_MIN_SAMPLES) return false
         if (elapsedSinceAnchorMs < AUTO_START_MIN_DURATION_MS) return false
-        val requiredDisplacement = maxOf(AUTO_START_MIN_DISPLACEMENT_METERS, accuracyMeters.toDouble() * 1.5)
+        val requiredDisplacement = maxOf(AUTO_START_MIN_DISPLACEMENT_METERS, accuracyMeters.toDouble() * 0.75)
         return netDisplacementMeters >= requiredDisplacement
     }
 

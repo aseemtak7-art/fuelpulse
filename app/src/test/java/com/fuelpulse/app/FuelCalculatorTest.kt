@@ -223,17 +223,30 @@ class FuelCalculatorTest {
 
     @Test
     fun shouldConfirmAutoRideStart_blocksStationaryJitterAndAllowsRealMove() {
-        // Fake 6 km/h jitter while staying within 12m of chair -> MUST NOT start trip!
+        // Fake 6 km/h jitter while staying within 6m of chair -> MUST NOT start trip!
         assertTrue(
             !FuelCalculator.shouldConfirmAutoRideStart(
                 isGpsProvider = true,
-                accuracyMeters = 10f,
+                accuracyMeters = 8f,
                 speedKmh = 6.0,
                 hasSpeedAccuracy = true,
                 speedAccuracyMps = 0.4f,
                 consecutiveSamples = 4,
                 elapsedSinceAnchorMs = 8_000L,
-                netDisplacementMeters = 12.0
+                netDisplacementMeters = 6.0
+            )
+        )
+        // Weaker 20m indoor accuracy with only 11m move (< 15m guard) -> MUST NOT start trip!
+        assertTrue(
+            !FuelCalculator.shouldConfirmAutoRideStart(
+                isGpsProvider = true,
+                accuracyMeters = 20f,
+                speedKmh = 6.0,
+                hasSpeedAccuracy = true,
+                speedAccuracyMps = 0.4f,
+                consecutiveSamples = 4,
+                elapsedSinceAnchorMs = 8_000L,
+                netDisplacementMeters = 11.0
             )
         )
         // Network/Wi-Fi provider -> MUST NOT auto-start trip!
@@ -249,7 +262,7 @@ class FuelCalculatorTest {
                 netDisplacementMeters = 45.0
             )
         )
-        // Real GPS movement: >=5 km/h, tight 8m accuracy, 3 samples, >=4s, 28m straight-line move -> STARTS!
+        // Real GPS movement: >=5 km/h, tight 8m accuracy, 3 samples, >=4s, 11m straight-line move (>=10m) -> STARTS!
         assertTrue(
             FuelCalculator.shouldConfirmAutoRideStart(
                 isGpsProvider = true,
@@ -259,7 +272,7 @@ class FuelCalculatorTest {
                 speedAccuracyMps = 0.4f,
                 consecutiveSamples = 3,
                 elapsedSinceAnchorMs = 5_000L,
-                netDisplacementMeters = 28.0
+                netDisplacementMeters = 11.0
             )
         )
     }

@@ -235,7 +235,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             accuracyMeters = accuracy
         )
 
-        // Auto-detect ride start only on real GPS movement >= 5 km/h with sustained net displacement (>=25m)
+        // Auto-detect ride start only on real GPS movement >= 5 km/h with sustained net displacement (>=10m)
         if (!rideActive) {
             val isGoodCandidate = isGpsProvider &&
                 accuracy <= FuelCalculator.AUTO_START_MAX_ACCURACY_METERS &&
