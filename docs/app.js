@@ -73,6 +73,7 @@ const TRANSLATIONS = {
     spec_ver: "Version",
     spec_size: "APK size",
     spec_sdk: "Compatibility",
+    spec_dev: "Developer",
     copy: "Copy",
     inst_eyebrow: "SETUP IN 60 SECONDS",
     inst_title: "How to install FuelPulse APK",
@@ -104,7 +105,7 @@ const TRANSLATIONS = {
     a4: "No. GPS Auto-Ride is completely optional. You can track mileage, refuel alerts, and service intervals manually by updating your odometer and fuel logs.",
     q5: "Will updating to a newer APK erase my logs?",
     a5: "Updating normally from v2.0.0 keeps your existing Room database intact. Uninstalling the app before reinstalling will delete local records, so export CSV first if needed.",
-    footer_copy: "Offline mileage, refuel warning & service tracker for Android.",
+    footer_copy: "© 2026 Aseem Tak · Offline mileage, refuel warning & service tracker for Android.",
     footer_privacy: "Privacy"
   },
   hi: {
@@ -171,6 +172,7 @@ const TRANSLATIONS = {
     spec_ver: "Version",
     spec_size: "APK size",
     spec_sdk: "Support",
+    spec_dev: "Developer",
     copy: "Copy",
     inst_eyebrow: "60 SECOND SETUP",
     inst_title: "FuelPulse APK kaise install karein",
@@ -202,7 +204,7 @@ const TRANSLATIONS = {
     a4: "Bilkul nahi. GPS Auto-Ride optional hai. Bina GPS ke bhi meter reading aur petrol logs se poora app chalta hai.",
     q5: "Naya APK update karne par purana data delete hoga kya?",
     a5: "v2.0.0 se direct update karne par Room data safe rehta hai. Uninstall karke reinstall karne se local data delete hota hai, isliye pehle CSV export kar lo.",
-    footer_copy: "Android ke liye offline mileage, petrol alert aur service tracker.",
+    footer_copy: "© 2026 Aseem Tak · Android ke liye offline mileage, petrol alert aur service tracker.",
     footer_privacy: "Privacy"
   }
 };

@@ -1,6 +1,6 @@
 # FuelPulse Changelog
 
-All notable versions, improvements, and changes to **FuelPulse** (`com.fuelpulse.app`) are documented below.
+All notable versions, improvements, and changes to **FuelPulse** (`com.fuelpulse.app`) by **Aseem Tak** are documented below.
 Timestamps are recorded in **IST (UTC+5:30)**.
 
 > **Note on `v1.0.0`:** The initial interactive concept preview was created on 30 Dec 2026 at 8:11 PM IST. No standalone `v1.0.0` APK binary was archived; downloadable Android APK releases start from **`v1.1.0`**.

@@ -2,6 +2,7 @@
 
 Offline-first Android app for tracking real **full-to-full mileage (km/L)**, predicting your **refuel day**, logging **service intervals**, and monitoring optional **GPS rides** — no login, no ads, no cloud tracking.
 
+- **Created by:** **Aseem Tak**
 - **Official Website:** https://aseemtak7-art.github.io/fuelpulse/
 - **Latest Release (`v2.2.0`):** [Download FuelPulse-v2.2.0.apk](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.2.0.apk)
 - **All Releases & History:** [View CHANGELOG.md](CHANGELOG.md) · [GitHub Releases](https://github.com/aseemtak7-art/fuelpulse/releases) · [APK Archive (`apks` branch)](https://github.com/aseemtak7-art/fuelpulse/tree/apks)
@@ -47,3 +48,7 @@ Pick a generic starter profile and rename/customize it for your own bike, scoote
 - All fuel, service, and ride data stays strictly on your device in Room SQLite.
 - Release APKs (`v1.1.0` through `v2.2.0`) are debug-signed sideloadable builds distributed via [GitHub Releases](https://github.com/aseemtak7-art/fuelpulse/releases).
 - Current source code in `main` (`v2.3.0`) uses generic starter profiles (`My Scooter`, `My Bike`, `My Car`).
+
+## Author
+
+Built and maintained by **Aseem Tak**.
