@@ -1,10 +1,13 @@
 # FuelPulse
 
+[![Total Downloads](https://img.shields.io/github/downloads/aseemtak7-art/fuelpulse/total?style=flat-square&color=F59E0B&label=Total%20Downloads)](https://github.com/aseemtak7-art/fuelpulse/releases)
+[![Latest Release](https://img.shields.io/github/v/release/aseemtak7-art/fuelpulse?style=flat-square&color=10B981&label=Latest)](https://github.com/aseemtak7-art/fuelpulse/releases/latest)
+
 Offline-first Android app for tracking real **full-to-full mileage (km/L)**, predicting your **refuel day**, logging **service intervals**, and monitoring optional **GPS rides** — no login, no ads, no cloud tracking.
 
 - **Created by:** **Aseem Tak**
 - **Official Website:** https://aseemtak7-art.github.io/fuelpulse/
-- **Latest Release (`v2.2.0`):** [Download FuelPulse-v2.2.0.apk](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.2.0.apk)
+- **Latest Release (`v2.2.0`):** [Download FuelPulse-v2.2.0.apk](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk)
 - **All Releases & History:** [View CHANGELOG.md](CHANGELOG.md) · [GitHub Releases](https://github.com/aseemtak7-art/fuelpulse/releases) · [APK Archive (`apks` branch)](https://github.com/aseemtak7-art/fuelpulse/tree/apks)
 - **Package Name:** `com.fuelpulse.app`
 - **Compatibility:** Android 8.0+ (`minSdk = 26`, `targetSdk = 36`, `compileSdk = 37`)

@@ -3,7 +3,8 @@
 // Update apkUrl whenever you release a new version or host the APK directly
 // (e.g., "./FuelPulse-v2.2.0.apk", a GitHub Releases link, or a public Google Drive link).
 const DOWNLOAD_CONFIG = {
-  apkUrl: "https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.2.0.apk",
+  apkUrl: "https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk",
+  releasesApiUrl: "https://api.github.com/repos/aseemtak7-art/fuelpulse/releases",
   sha256: "75852aec52f098c2c3e47d359912b4037ab0b5c321c1cf6778ad74f63c8dc7ac",
   version: "v2.2.0"
 };
@@ -74,6 +75,9 @@ const TRANSLATIONS = {
     spec_size: "APK size",
     spec_sdk: "Compatibility",
     spec_dev: "Developer",
+    meta_downloads: "Downloads",
+    spec_total_dl: "Total downloads",
+    spec_latest_dl: "v2.2.0 downloads",
     copy: "Copy",
     inst_eyebrow: "SETUP IN 60 SECONDS",
     inst_title: "How to install FuelPulse APK",
@@ -173,6 +177,9 @@ const TRANSLATIONS = {
     spec_size: "APK size",
     spec_sdk: "Support",
     spec_dev: "Developer",
+    meta_downloads: "Downloads",
+    spec_total_dl: "Kul downloads",
+    spec_latest_dl: "v2.2.0 downloads",
     copy: "Copy",
     inst_eyebrow: "60 SECOND SETUP",
     inst_title: "FuelPulse APK kaise install karein",
@@ -292,10 +299,57 @@ async function copyText(text, successMsg) {
   }
 }
 
+async function loadDownloadCounts() {
+  const heroEl = document.getElementById("hero-downloads");
+  const totalEl = document.getElementById("spec-total-downloads");
+  const latestEl = document.getElementById("spec-latest-downloads");
+  if (!heroEl && !totalEl && !latestEl) return;
+
+  try {
+    const res = await fetch(DOWNLOAD_CONFIG.releasesApiUrl, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const releases = await res.json();
+    if (!Array.isArray(releases)) throw new Error("Unexpected response");
+
+    let totalDownloads = 0;
+    let latestDownloads = 0;
+
+    releases.forEach((rel) => {
+      if (!Array.isArray(rel.assets)) return;
+      rel.assets.forEach((asset) => {
+        if (typeof asset.name === "string" && asset.name.toLowerCase().endsWith(".apk")) {
+          const count = Number(asset.download_count) || 0;
+          totalDownloads += count;
+          if (rel.tag_name === DOWNLOAD_CONFIG.version) {
+            latestDownloads += count;
+          }
+        }
+      });
+    });
+
+    const fmtTotal = totalDownloads.toLocaleString("en-IN");
+    const fmtLatest = latestDownloads.toLocaleString("en-IN");
+    if (heroEl) heroEl.textContent = fmtTotal;
+    if (totalEl) totalEl.textContent = fmtTotal;
+    if (latestEl) latestEl.textContent = fmtLatest;
+  } catch {
+    // Keep clean placeholder if offline or GitHub API rate-limited; never show fake numbers.
+    if (heroEl && heroEl.textContent.trim() === "") heroEl.textContent = "—";
+    if (totalEl && totalEl.textContent.trim() === "") totalEl.textContent = "—";
+    if (latestEl && latestEl.textContent.trim() === "") latestEl.textContent = "—";
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const apkBtn = document.getElementById("direct-apk-btn");
   if (apkBtn) {
     apkBtn.href = DOWNLOAD_CONFIG.apkUrl;
+    apkBtn.addEventListener("click", () => {
+      setTimeout(loadDownloadCounts, 4000);
+    });
   }
 
   const shaEl = document.getElementById("sha256-value");
@@ -341,4 +395,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   updateCalculator();
+  loadDownloadCounts();
 });
