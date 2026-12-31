@@ -159,6 +159,8 @@ class FuelCalculatorTest {
         assertTrue(FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 10f, stepDistanceMeters = 15.0, computedSpeedKmh = 35.0))
         // Poor indoor accuracy rejected
         assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 60f, stepDistanceMeters = 20.0, computedSpeedKmh = 30.0))
+        // Drift inside GPS accuracy circle rejected (20m accuracy, 6m jump)
+        assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 20f, stepDistanceMeters = 6.0, computedSpeedKmh = 10.0))
         // Tiny jitter rejected
         assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 8f, stepDistanceMeters = 1.5, computedSpeedKmh = 4.0))
         // Impossible spike rejected
@@ -166,6 +168,100 @@ class FuelCalculatorTest {
         // Auto-ride starts at >= 5 km/h with clean lower stop threshold
         assertEquals(5.0, FuelCalculator.RIDE_START_SPEED_KMH, 0.01)
         assertTrue(FuelCalculator.RIDE_STOP_SPEED_KMH < FuelCalculator.RIDE_START_SPEED_KMH)
+    }
+
+    @Test
+    fun resolveSpeedKmh_trustsZeroDopplerAndBlocksIndoorDrift() {
+        // Sitting still: hardware Doppler reports 0.0 m/s even while coordinates jump 6m in 2s -> MUST stay 0.0 km/h!
+        val stationaryWithDrift = FuelCalculator.resolveSpeedKmh(
+            hasDopplerSpeed = true,
+            dopplerSpeedMps = 0.0f,
+            hasSpeedAccuracy = true,
+            speedAccuracyMps = 0.4f,
+            stepMeters = 6.0,
+            dtSec = 2.0,
+            accuracyMeters = 15f
+        )
+        assertEquals(0.0, stationaryWithDrift, 0.01)
+
+        // Noisy low-speed Doppler chip reading (>1.5 m/s uncertainty) -> suppressed to 0.0 km/h
+        val noisyDoppler = FuelCalculator.resolveSpeedKmh(
+            hasDopplerSpeed = true,
+            dopplerSpeedMps = 1.8f,
+            hasSpeedAccuracy = true,
+            speedAccuracyMps = 2.5f,
+            stepMeters = 4.0,
+            dtSec = 2.0,
+            accuracyMeters = 18f
+        )
+        assertEquals(0.0, noisyDoppler, 0.01)
+
+        // No Doppler fallback with indoor drift inside error circle -> suppressed to 0.0 km/h
+        val fallbackDrift = FuelCalculator.resolveSpeedKmh(
+            hasDopplerSpeed = false,
+            dopplerSpeedMps = 0f,
+            hasSpeedAccuracy = false,
+            speedAccuracyMps = 0f,
+            stepMeters = 8.0,
+            dtSec = 2.0,
+            accuracyMeters = 18f
+        )
+        assertEquals(0.0, fallbackDrift, 0.01)
+
+        // Real Doppler riding speed (15 km/h = 4.17 m/s) -> preserved accurately!
+        val realRide = FuelCalculator.resolveSpeedKmh(
+            hasDopplerSpeed = true,
+            dopplerSpeedMps = 4.17f,
+            hasSpeedAccuracy = true,
+            speedAccuracyMps = 0.3f,
+            stepMeters = 8.3,
+            dtSec = 2.0,
+            accuracyMeters = 6f
+        )
+        assertEquals(15.0, realRide, 0.2)
+    }
+
+    @Test
+    fun shouldConfirmAutoRideStart_blocksStationaryJitterAndAllowsRealMove() {
+        // Fake 6 km/h jitter while staying within 12m of chair -> MUST NOT start trip!
+        assertTrue(
+            !FuelCalculator.shouldConfirmAutoRideStart(
+                isGpsProvider = true,
+                accuracyMeters = 10f,
+                speedKmh = 6.0,
+                hasSpeedAccuracy = true,
+                speedAccuracyMps = 0.4f,
+                consecutiveSamples = 4,
+                elapsedSinceAnchorMs = 8_000L,
+                netDisplacementMeters = 12.0
+            )
+        )
+        // Network/Wi-Fi provider -> MUST NOT auto-start trip!
+        assertTrue(
+            !FuelCalculator.shouldConfirmAutoRideStart(
+                isGpsProvider = false,
+                accuracyMeters = 10f,
+                speedKmh = 12.0,
+                hasSpeedAccuracy = true,
+                speedAccuracyMps = 0.3f,
+                consecutiveSamples = 5,
+                elapsedSinceAnchorMs = 10_000L,
+                netDisplacementMeters = 45.0
+            )
+        )
+        // Real GPS movement: >=5 km/h, tight 8m accuracy, 3 samples, >=4s, 28m straight-line move -> STARTS!
+        assertTrue(
+            FuelCalculator.shouldConfirmAutoRideStart(
+                isGpsProvider = true,
+                accuracyMeters = 8f,
+                speedKmh = 6.0,
+                hasSpeedAccuracy = true,
+                speedAccuracyMps = 0.4f,
+                consecutiveSamples = 3,
+                elapsedSinceAnchorMs = 5_000L,
+                netDisplacementMeters = 28.0
+            )
+        )
     }
 
     @Test

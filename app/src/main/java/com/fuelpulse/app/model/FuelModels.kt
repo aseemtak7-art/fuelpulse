@@ -173,7 +173,13 @@ object FuelCalculator {
     const val RIDE_START_SPEED_KMH = 5.0
     const val RIDE_STOP_SPEED_KMH = 3.0
     const val MAX_PLAUSIBLE_SPEED_KMH = 190.0
-    const val MAX_GPS_ACCURACY_METERS = 35.0
+    const val MAX_GPS_ACCURACY_METERS = 25.0
+    const val AUTO_START_MAX_ACCURACY_METERS = 20.0
+    const val AUTO_START_MAX_SPEED_ACCURACY_MPS = 1.5
+    const val AUTO_START_MIN_SAMPLES = 3
+    const val AUTO_START_MIN_DURATION_MS = 4_000L
+    const val AUTO_START_MIN_DISPLACEMENT_METERS = 25.0
+    const val STATIONARY_SPEED_DEADBAND_KMH = 1.8
     const val MIN_STEP_DISTANCE_METERS = 4.0
     const val ODOMETER_FLUSH_STEP_METERS = 50.0
 
@@ -189,14 +195,74 @@ object FuelCalculator {
         return amountRupees / pricePerLiter
     }
 
-    /** Reject noisy indoor GPS jumps and impossible speed spikes. */
+    /**
+     * Resolve trustworthy speed (km/h) without letting indoor coordinate drift override a stationary 0 km/h Doppler fix.
+     */
+    fun resolveSpeedKmh(
+        hasDopplerSpeed: Boolean,
+        dopplerSpeedMps: Float,
+        hasSpeedAccuracy: Boolean,
+        speedAccuracyMps: Float,
+        stepMeters: Double,
+        dtSec: Double,
+        accuracyMeters: Float
+    ): Double {
+        val rawSpeedKmh = if (hasDopplerSpeed) {
+            val chipKmh = (dopplerSpeedMps.coerceAtLeast(0f) * 3.6)
+            if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS && chipKmh < 12.0) {
+                0.0
+            } else {
+                chipKmh
+            }
+        } else {
+            val minReliableStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.75)
+            if (dtSec >= 1.0 && accuracyMeters <= AUTO_START_MAX_ACCURACY_METERS && stepMeters >= minReliableStep) {
+                (stepMeters / dtSec) * 3.6
+            } else {
+                0.0
+            }
+        }
+
+        return when {
+            rawSpeedKmh > MAX_PLAUSIBLE_SPEED_KMH -> 0.0
+            rawSpeedKmh < STATIONARY_SPEED_DEADBAND_KMH -> 0.0
+            else -> rawSpeedKmh
+        }
+    }
+
+    /**
+     * Require real GPS provider, tight accuracy, sustained >=5 km/h speed, and genuine straight-line displacement
+     * away from an anchor point before auto-starting a trip (prevents false trips while sitting still).
+     */
+    fun shouldConfirmAutoRideStart(
+        isGpsProvider: Boolean,
+        accuracyMeters: Float,
+        speedKmh: Double,
+        hasSpeedAccuracy: Boolean,
+        speedAccuracyMps: Float,
+        consecutiveSamples: Int,
+        elapsedSinceAnchorMs: Long,
+        netDisplacementMeters: Double
+    ): Boolean {
+        if (!isGpsProvider) return false
+        if (accuracyMeters > AUTO_START_MAX_ACCURACY_METERS) return false
+        if (speedKmh < RIDE_START_SPEED_KMH) return false
+        if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS) return false
+        if (consecutiveSamples < AUTO_START_MIN_SAMPLES) return false
+        if (elapsedSinceAnchorMs < AUTO_START_MIN_DURATION_MS) return false
+        val requiredDisplacement = maxOf(AUTO_START_MIN_DISPLACEMENT_METERS, accuracyMeters.toDouble() * 1.5)
+        return netDisplacementMeters >= requiredDisplacement
+    }
+
+    /** Reject noisy indoor GPS jumps inside the accuracy circle and impossible speed spikes. */
     fun shouldAcceptGpsStep(
         accuracyMeters: Float,
         stepDistanceMeters: Double,
         computedSpeedKmh: Double
     ): Boolean {
         if (accuracyMeters > MAX_GPS_ACCURACY_METERS) return false
-        if (stepDistanceMeters < MIN_STEP_DISTANCE_METERS) return false
+        val minStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.6)
+        if (stepDistanceMeters < minStep) return false
         if (computedSpeedKmh > MAX_PLAUSIBLE_SPEED_KMH) return false
         return true
     }

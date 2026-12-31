@@ -68,6 +68,8 @@ class AutoRideTrackerService : Service(), LocationListener {
     private lateinit var repo: FuelRepository
 
     private var lastLocation: Location? = null
+    private var anchorLocation: Location? = null
+    private var anchorTimeMs: Long = 0L
     private var consecutiveMovingSamples = 0
     private var rideActive = false
     private var rideStartMs = 0L
@@ -140,6 +142,8 @@ class AutoRideTrackerService : Service(), LocationListener {
             ACTION_MANUAL_START -> {
                 if (!rideActive) {
                     lastLocation = null
+                    anchorLocation = null
+                    anchorTimeMs = 0L
                     beginRideSession(autoDetected = false, now = System.currentTimeMillis(), initialSpeedKmh = 0.0)
                 }
             }
@@ -202,47 +206,87 @@ class AutoRideTrackerService : Service(), LocationListener {
     override fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
         val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
+        val isGpsProvider = location.provider == LocationManager.GPS_PROVIDER
 
         val prev = lastLocation
-        var stepMeters = 0.0
-        var speedKmh = if (location.hasSpeed()) (location.speed * 3.6) else 0.0
+        if (prev != null && location.time > 0L && prev.time > 0L && location.time <= prev.time) {
+            return
+        }
 
+        var stepMeters = 0.0
+        var dtSec = 0.0
         if (prev != null) {
             stepMeters = prev.distanceTo(location).toDouble()
-            val dtSec = max(0.5, (location.time - prev.time) / 1000.0)
-            if (!location.hasSpeed() || speedKmh <= 0.2) {
-                speedKmh = (stepMeters / dtSec) * 3.6
-            }
-        }
-        if (speedKmh > FuelCalculator.MAX_PLAUSIBLE_SPEED_KMH) {
-            speedKmh = 0.0
+            dtSec = ((location.time - prev.time) / 1000.0).coerceAtLeast(0.0)
         }
 
-        // Auto-detect ride start when moving >= 5 km/h twice in a row
+        val hasDoppler = location.hasSpeed()
+        val dopplerMps = if (hasDoppler) location.speed else 0f
+        val hasSpeedAcc = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy()
+        val speedAccMps = if (hasSpeedAcc) location.speedAccuracyMetersPerSecond else 999f
+
+        val speedKmh = FuelCalculator.resolveSpeedKmh(
+            hasDopplerSpeed = hasDoppler,
+            dopplerSpeedMps = dopplerMps,
+            hasSpeedAccuracy = hasSpeedAcc,
+            speedAccuracyMps = speedAccMps,
+            stepMeters = stepMeters,
+            dtSec = dtSec,
+            accuracyMeters = accuracy
+        )
+
+        // Auto-detect ride start only on real GPS movement >= 5 km/h with sustained net displacement (>=25m)
         if (!rideActive) {
-            if (accuracy <= FuelCalculator.MAX_GPS_ACCURACY_METERS &&
-                speedKmh >= FuelCalculator.RIDE_START_SPEED_KMH
-            ) {
-                consecutiveMovingSamples++
-                if (consecutiveMovingSamples >= 2) {
-                    beginRideSession(autoDetected = true, now = now, initialSpeedKmh = speedKmh)
+            val isGoodCandidate = isGpsProvider &&
+                accuracy <= FuelCalculator.AUTO_START_MAX_ACCURACY_METERS &&
+                speedKmh >= FuelCalculator.RIDE_START_SPEED_KMH &&
+                (!hasSpeedAcc || speedAccMps <= FuelCalculator.AUTO_START_MAX_SPEED_ACCURACY_MPS)
+
+            if (isGoodCandidate) {
+                val anchor = anchorLocation
+                if (anchor == null) {
+                    anchorLocation = location
+                    anchorTimeMs = now
+                    consecutiveMovingSamples = 1
+                } else {
+                    consecutiveMovingSamples++
+                    val elapsedMs = (now - anchorTimeMs).coerceAtLeast(0L)
+                    val displacement = anchor.distanceTo(location).toDouble()
+                    if (FuelCalculator.shouldConfirmAutoRideStart(
+                            isGpsProvider = isGpsProvider,
+                            accuracyMeters = accuracy,
+                            speedKmh = speedKmh,
+                            hasSpeedAccuracy = hasSpeedAcc,
+                            speedAccuracyMps = speedAccMps,
+                            consecutiveSamples = consecutiveMovingSamples,
+                            elapsedSinceAnchorMs = elapsedMs,
+                            netDisplacementMeters = displacement
+                        )
+                    ) {
+                        anchorLocation = null
+                        anchorTimeMs = 0L
+                        beginRideSession(autoDetected = true, now = now, initialSpeedKmh = speedKmh)
+                    }
                 }
             } else {
                 consecutiveMovingSamples = 0
+                anchorLocation = null
+                anchorTimeMs = 0L
             }
         } else {
-            val acceptStep = prev != null && FuelCalculator.shouldAcceptGpsStep(accuracy, stepMeters, speedKmh)
+            val movingFastEnough = speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH
+            val acceptStep = prev != null &&
+                movingFastEnough &&
+                FuelCalculator.shouldAcceptGpsStep(accuracy, stepMeters, speedKmh)
             if (acceptStep) {
                 tripDistanceMeters += stepMeters
                 maxSpeedKmh = max(maxSpeedKmh, speedKmh)
-                if (speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH) {
-                    speedSumKmh += speedKmh
-                    speedSamples++
-                }
+                speedSumKmh += speedKmh
+                speedSamples++
                 maybeFlushLiveOdometer(now)
             }
 
-            if (speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH) {
+            if (movingFastEnough) {
                 lastMovingMs = now
             }
 
@@ -283,7 +327,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             it.copy(
                 isServiceRunning = true,
                 isRidingDetected = false,
-                currentSpeedKmh = if (accuracy <= 40f) speedKmh else 0.0,
+                currentSpeedKmh = if (accuracy <= FuelCalculator.MAX_GPS_ACCURACY_METERS) speedKmh else 0.0,
                 gpsAccuracyMeters = accuracy,
                 stopCountdownSec = null,
                 gpsError = null
@@ -398,6 +442,8 @@ class AutoRideTrackerService : Service(), LocationListener {
 
     private fun resetTripCounters() {
         rideActive = false
+        anchorLocation = null
+        anchorTimeMs = 0L
         consecutiveMovingSamples = 0
         tripDistanceMeters = 0.0
         flushedTripMeters = 0.0

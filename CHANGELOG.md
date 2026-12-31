@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.7.0`** | 31 Dec 2026, 5:48 PM IST | `12` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.0.apk) |
 | **`v2.6.1`** | 31 Dec 2026, 5:31 PM IST | `11` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.6.1.apk) |
 | **`v2.6.0`** | 31 Dec 2026, 5:24 PM IST | `10` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.6.0.apk) |
 | **`v2.5.0`** | 31 Dec 2026, 3:15 PM IST | `9` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.5.0.apk) |
@@ -23,6 +24,14 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.7.0` — Anti-Drift GPS Fix (Stops Fake Trips While Sitting Still) *(31 Dec 2026, 5:48 PM IST)*
+- **Fixed Doppler `0 km/h` Override Bug:** Previously, when the phone's GPS hardware truthfully reported `0 km/h` while stationary, the fallback calculation replaced it with fake `5–10 km/h` speed from indoor coordinate drift. `FuelCalculator.resolveSpeedKmh` now trusts hardware Doppler speed and applies a `1.8 km/h` stationary deadband.
+- **Strict GPS Provider & Accuracy Guards:** Auto-ride start now requires `GPS_PROVIDER` (ignores Wi-Fi/Network jumps), `accuracy <= 20 m`, and `speedAccuracy <= 1.5 m/s` (when reported).
+- **25 m Straight-Line Anchor Check:** Even with the **`5 km/h`** minimum speed trigger, auto-ride only confirms after **3 consecutive valid samples**, **4+ seconds**, and **≥ 25 m** net displacement away from the anchor point (`1.5 × accuracy`).
+- **Accuracy-Circle Step Filter:** While riding, steps smaller than `max(4 m, 0.6 × accuracy)` or below `3 km/h` are rejected so parked/stationary GPS jitter never creeps the odometer.
+- **Verification:** `FuelCalculatorTest` — **13/13 passed** (includes stationary Doppler `0 km/h`, noisy indoor drift, and `25 m` anchor displacement tests).
+- **SHA-256:** `048b780c0a6f572552a009b87908a54a481ebb440d38710e46dd6d610cdd5915`
 
 ## `v2.6.1` — 5 km/h Auto-Ride Detection Trigger *(31 Dec 2026, 5:31 PM IST)*
 - **Lower Auto-Ride Trigger Speed (`5 km/h`):** Lowered `RIDE_START_SPEED_KMH` from `12 km/h` to **`5 km/h`** (with `RIDE_STOP_SPEED_KMH = 3 km/h` stop hysteresis) so moving at `≥ 5 km/h` automatically starts ride detection and live odometer updates.
