@@ -1,0 +1,246 @@
+package com.fuelpulse.app.data
+
+import android.content.Context
+import com.fuelpulse.app.data.local.FuelLogEntity
+import com.fuelpulse.app.data.local.FuelPulseDatabase
+import com.fuelpulse.app.data.local.ServiceLogEntity
+import com.fuelpulse.app.data.local.TripLogEntity
+import com.fuelpulse.app.data.local.VehicleEntity
+import com.fuelpulse.app.model.FillUpEntry
+import com.fuelpulse.app.model.ServiceLog
+import com.fuelpulse.app.model.TripLog
+import com.fuelpulse.app.model.Vehicle
+import com.fuelpulse.app.model.VehicleType
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
+
+class FuelRepository(context: Context) {
+    private val db = FuelPulseDatabase.getInstance(context)
+    private val vehicleDao = db.vehicleDao()
+    private val fuelDao = db.fuelLogDao()
+    private val serviceDao = db.serviceLogDao()
+    private val tripDao = db.tripLogDao()
+
+    private val prefs = context.getSharedPreferences("fuelpulse_prefs", Context.MODE_PRIVATE)
+
+    val vehiclesFlow: Flow<List<Vehicle>> = vehicleDao.observeAll().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    val entriesFlow: Flow<List<FillUpEntry>> = fuelDao.observeAll().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    val serviceLogsFlow: Flow<List<ServiceLog>> = serviceDao.observeAll().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    val tripsFlow: Flow<List<TripLog>> = tripDao.observeAll().map { list ->
+        list.map { it.toDomain() }
+    }
+
+    suspend fun ensureSeeded() {
+        FuelPulseDatabase.seedDefaults(db)
+    }
+
+    suspend fun upsertVehicle(vehicle: Vehicle) {
+        vehicleDao.upsert(vehicle.toEntity())
+    }
+
+    suspend fun deleteVehicle(vehicleId: String) {
+        vehicleDao.deleteById(vehicleId)
+    }
+
+    suspend fun updateOdometer(vehicleId: String, odometerKm: Double) {
+        vehicleDao.updateOdometer(vehicleId, odometerKm)
+    }
+
+    suspend fun upsertFuelLog(entry: FillUpEntry) {
+        fuelDao.upsert(entry.toEntity())
+        val current = vehicleDao.getById(entry.vehicleId)?.currentOdometerKm ?: 0.0
+        if (entry.odometerKm > current) {
+            vehicleDao.updateOdometer(entry.vehicleId, entry.odometerKm)
+        }
+    }
+
+    suspend fun deleteFuelLog(id: String) {
+        fuelDao.deleteById(id)
+    }
+
+    suspend fun clearFuelLogsForVehicle(vehicleId: String) {
+        fuelDao.deleteForVehicle(vehicleId)
+    }
+
+    suspend fun upsertServiceLog(service: ServiceLog) {
+        serviceDao.upsert(service.toEntity())
+        val current = vehicleDao.getById(service.vehicleId)?.currentOdometerKm ?: 0.0
+        if (service.odometerKm > current) {
+            vehicleDao.updateOdometer(service.vehicleId, service.odometerKm)
+        }
+    }
+
+    suspend fun deleteServiceLog(id: String) {
+        serviceDao.deleteById(id)
+    }
+
+    suspend fun deleteTripLog(id: String) {
+        tripDao.deleteById(id)
+    }
+
+    suspend fun clearSeedData() {
+        fuelDao.deleteSeedEntries()
+        serviceDao.deleteSeedEntries()
+    }
+
+    // Synchronous helpers for BroadcastReceiver / Service contexts
+    fun loadVehicles(): List<Vehicle> = runBlocking {
+        FuelPulseDatabase.seedDefaults(db)
+        vehicleDao.getAll().map { it.toDomain() }
+    }
+
+    fun loadEntries(): List<FillUpEntry> = runBlocking {
+        fuelDao.getAll().map { it.toDomain() }
+    }
+
+    fun loadServiceLogs(): List<ServiceLog> = runBlocking {
+        serviceDao.getAll().map { it.toDomain() }
+    }
+
+    fun loadTrips(): List<TripLog> = runBlocking {
+        tripDao.getAll().map { it.toDomain() }
+    }
+
+    fun loadManualOdometer(vehicleId: String): Double? = runBlocking {
+        vehicleDao.getById(vehicleId)?.currentOdometerKm
+    }
+
+    fun appendTripAndAdvanceOdometer(trip: TripLog): Double = runBlocking {
+        tripDao.upsert(trip.toEntity())
+        val currentOdo = vehicleDao.getById(trip.vehicleId)?.currentOdometerKm ?: 0.0
+        val newOdo = currentOdo + trip.distanceKm
+        vehicleDao.updateOdometer(trip.vehicleId, newOdo)
+        newOdo
+    }
+
+    fun loadActiveVehicleId(): String? = prefs.getString(KEY_ACTIVE_VEHICLE, null)
+
+    fun saveActiveVehicleId(id: String) {
+        prefs.edit().putString(KEY_ACTIVE_VEHICLE, id).apply()
+    }
+
+    fun isRemindersEnabled(): Boolean = prefs.getBoolean(KEY_REMINDERS, true)
+
+    fun setRemindersEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REMINDERS, enabled).apply()
+    }
+
+    fun isHinglish(): Boolean = prefs.getBoolean(KEY_HINGLISH, true)
+
+    fun setHinglish(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HINGLISH, enabled).apply()
+    }
+
+    fun isAutoTrackingEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_TRACKING, false)
+
+    fun setAutoTrackingEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_TRACKING, enabled).apply()
+    }
+
+    private fun VehicleEntity.toDomain() = Vehicle(
+        id = id,
+        name = name,
+        type = runCatching { VehicleType.valueOf(type) }.getOrDefault(VehicleType.BIKE),
+        tankCapacityLiters = tankCapacityLiters,
+        reserveWarningLiters = reserveWarningLiters,
+        defaultPricePerLiter = defaultPricePerLiter,
+        estimatedDailyKm = estimatedDailyKm,
+        fallbackMileageKmpl = fallbackMileageKmpl,
+        serviceIntervalKm = serviceIntervalKm,
+        serviceIntervalMonths = serviceIntervalMonths,
+        currentOdometerKm = currentOdometerKm
+    )
+
+    private fun Vehicle.toEntity() = VehicleEntity(
+        id = id,
+        name = name,
+        type = type.name,
+        tankCapacityLiters = tankCapacityLiters,
+        reserveWarningLiters = reserveWarningLiters,
+        defaultPricePerLiter = defaultPricePerLiter,
+        estimatedDailyKm = estimatedDailyKm,
+        fallbackMileageKmpl = fallbackMileageKmpl,
+        serviceIntervalKm = serviceIntervalKm,
+        serviceIntervalMonths = serviceIntervalMonths,
+        currentOdometerKm = currentOdometerKm
+    )
+
+    private fun FuelLogEntity.toDomain() = FillUpEntry(
+        id = id,
+        vehicleId = vehicleId,
+        timestampMs = timestampMs,
+        odometerKm = odometerKm,
+        liters = liters,
+        pricePerLiter = if (liters > 0.0) totalPriceInr / liters else 0.0,
+        isFullTank = isFullTank,
+        note = note
+    )
+
+    private fun FillUpEntry.toEntity() = FuelLogEntity(
+        id = id,
+        vehicleId = vehicleId,
+        timestampMs = timestampMs,
+        odometerKm = odometerKm,
+        liters = liters,
+        totalPriceInr = totalCost,
+        isFullTank = isFullTank,
+        note = note
+    )
+
+    private fun ServiceLogEntity.toDomain() = ServiceLog(
+        id = id,
+        vehicleId = vehicleId,
+        timestampMs = timestampMs,
+        odometerKm = odometerKm,
+        costInr = costInr,
+        notes = notes
+    )
+
+    private fun ServiceLog.toEntity() = ServiceLogEntity(
+        id = id,
+        vehicleId = vehicleId,
+        timestampMs = timestampMs,
+        odometerKm = odometerKm,
+        costInr = costInr,
+        notes = notes
+    )
+
+    private fun TripLogEntity.toDomain() = TripLog(
+        id = id,
+        vehicleId = vehicleId,
+        startTimeMs = startTimeMs,
+        endTimeMs = endTimeMs,
+        distanceKm = distanceKm,
+        maxSpeedKmh = maxSpeedKmh,
+        avgSpeedKmh = avgSpeedKmh,
+        autoDetected = autoDetected
+    )
+
+    private fun TripLog.toEntity() = TripLogEntity(
+        id = id,
+        vehicleId = vehicleId,
+        startTimeMs = startTimeMs,
+        endTimeMs = endTimeMs,
+        distanceKm = distanceKm,
+        maxSpeedKmh = maxSpeedKmh,
+        avgSpeedKmh = avgSpeedKmh,
+        autoDetected = autoDetected
+    )
+
+    companion object {
+        private const val KEY_ACTIVE_VEHICLE = "active_vehicle_id"
+        private const val KEY_REMINDERS = "reminders_enabled"
+        private const val KEY_HINGLISH = "hinglish_enabled"
+        private const val KEY_AUTO_TRACKING = "auto_tracking_enabled"
+    }
+}

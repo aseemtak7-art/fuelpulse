@@ -1,0 +1,151 @@
+package com.fuelpulse.app
+
+import com.fuelpulse.app.model.FillUpEntry
+import com.fuelpulse.app.model.FuelCalculator
+import com.fuelpulse.app.model.RefuelStatus
+import com.fuelpulse.app.model.Vehicle
+import com.fuelpulse.app.model.VehicleType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FuelCalculatorTest {
+
+    private val testBike = Vehicle(
+        id = "bike1",
+        name = "Test Bike",
+        type = VehicleType.BIKE,
+        tankCapacityLiters = 10.0,
+        reserveWarningLiters = 1.5,
+        defaultPricePerLiter = 100.0,
+        estimatedDailyKm = 30.0,
+        fallbackMileageKmpl = 50.0
+    )
+
+    @Test
+    fun rupeesToLiters_convertsAccurately() {
+        assertEquals(5.0, FuelCalculator.rupeesToLiters(500.0, 100.0), 0.001)
+        assertEquals(0.0, FuelCalculator.rupeesToLiters(500.0, 0.0), 0.001)
+    }
+
+    @Test
+    fun analyze_computesExactFullToFullMileageAndSafeStatus() {
+        val day = 86_400_000L
+        val now = 100L * day
+        val entries = listOf(
+            FillUpEntry("1", "bike1", now - 10 * day, odometerKm = 1000.0, liters = 8.0, pricePerLiter = 100.0, isFullTank = true),
+            FillUpEntry("2", "bike1", now, odometerKm = 1250.0, liters = 5.0, pricePerLiter = 100.0, isFullTank = true)
+        )
+
+        val result = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1250.0, nowMs = now)
+        assertEquals(50.0, result.averageMileageKmpl, 0.1)
+        assertEquals(2.0, result.costPerKm, 0.01)
+        assertEquals(RefuelStatus.SAFE, result.status)
+        assertNotNull(result.predictedRefuelDateMs)
+    }
+
+    @Test
+    fun analyze_triggersRefuelTodayWhenAtReserveZone() {
+        val day = 86_400_000L
+        val now = 100L * day
+        val entries = listOf(
+            FillUpEntry("1", "bike1", now - 10 * day, odometerKm = 1000.0, liters = 8.0, pricePerLiter = 100.0, isFullTank = true),
+            FillUpEntry("2", "bike1", now - 5 * day, odometerKm = 1250.0, liters = 5.0, pricePerLiter = 100.0, isFullTank = true)
+        )
+
+        // Drove 435 km since full 10L tank at 50 km/L -> 8.7L burned -> 1.3L left (< 1.5L reserve!)
+        val result = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1685.0, nowMs = now)
+        assertEquals(RefuelStatus.REFUEL_TODAY, result.status)
+        assertTrue(result.estimatedFuelLeftLiters < testBike.reserveWarningLiters)
+    }
+
+    @Test
+    fun analyze_returnsNeedsDataWhenNoEntries() {
+        val result = FuelCalculator.analyze(testBike, emptyList(), manualOdometerKm = null)
+        assertEquals(RefuelStatus.NEEDS_DATA, result.status)
+    }
+
+    @Test
+    fun exportCsv_includesHeaderAndCalculatedMileage() {
+        val day = 86_400_000L
+        val now = 100L * day
+        val entries = listOf(
+            FillUpEntry("1", "bike1", now - 5 * day, 1000.0, 5.0, 100.0, true, "Pump, One"),
+            FillUpEntry("2", "bike1", now, 1250.0, 5.0, 100.0, true, "Highway HP")
+        )
+        val analytics = FuelCalculator.analyze(testBike, entries, 1250.0, nowMs = now)
+        val csv = FuelCalculator.exportCsv(testBike, analytics.historyWithMileage)
+        assertTrue(csv.startsWith("Vehicle,Date,Odometer_km,"))
+        assertTrue(csv.contains("50.00"))
+        assertTrue(csv.contains("Pump  One"))
+    }
+
+    @Test
+    fun shouldAcceptGpsStep_filtersIndoorNoiseAndSpikes() {
+        assertTrue(FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 10f, stepDistanceMeters = 15.0, computedSpeedKmh = 35.0))
+        // Poor indoor accuracy rejected
+        assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 60f, stepDistanceMeters = 20.0, computedSpeedKmh = 30.0))
+        // Tiny jitter rejected
+        assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 8f, stepDistanceMeters = 1.5, computedSpeedKmh = 4.0))
+        // Impossible spike rejected
+        assertTrue(!FuelCalculator.shouldAcceptGpsStep(accuracyMeters = 8f, stepDistanceMeters = 500.0, computedSpeedKmh = 260.0))
+    }
+
+    @Test
+    fun analyze_learnsDailyKmFromGpsTrips() {
+        val day = 86_400_000L
+        val now = 100L * day + 12 * 3_600_000L
+        val entries = listOf(
+            FillUpEntry("1", "bike1", now - 2 * day, 1000.0, 10.0, 100.0, true)
+        )
+        val trips = listOf(
+            com.fuelpulse.app.model.TripLog("t1", "bike1", now - 2 * day, now - 2 * day + 1_800_000L, distanceKm = 40.0, maxSpeedKmh = 55.0, avgSpeedKmh = 34.0),
+            com.fuelpulse.app.model.TripLog("t2", "bike1", now - 3_600_000L, now - 1_800_000L, distanceKm = 40.0, maxSpeedKmh = 60.0, avgSpeedKmh = 36.0)
+        )
+        val result = FuelCalculator.analyze(testBike, entries, manualOdometerKm = 1080.0, trips = trips, nowMs = now)
+        assertTrue(result.dailyKmFromGps)
+        assertEquals(40.0, result.dailyKmUsed, 1.5)
+        assertEquals(40.0, result.todayTrackedKm, 0.1)
+    }
+
+    @Test
+    fun vehiclePresets_matchExpectedServiceIntervals() {
+        val presets = com.fuelpulse.app.model.VehiclePresets.all.associateBy { it.name }
+        assertEquals(3_500.0, presets.getValue("Scooter").serviceIntervalKm, 0.1)
+        assertEquals(4, presets.getValue("Scooter").serviceIntervalMonths)
+        assertEquals(4_000.0, presets.getValue("Bike").serviceIntervalKm, 0.1)
+        assertEquals(5, presets.getValue("Bike").serviceIntervalMonths)
+        assertEquals(10_000.0, presets.getValue("Car").serviceIntervalKm, 0.1)
+        assertEquals(12, presets.getValue("Car").serviceIntervalMonths)
+    }
+
+    @Test
+    fun computeServiceSummary_tracksAndResetsCountdown() {
+        val day = 86_400_000L
+        val now = 200L * day + 12 * 3_600_000L
+        val scooter = Vehicle(
+            id = "sc1",
+            name = "My Scooter",
+            type = VehicleType.SCOOTER,
+            tankCapacityLiters = 5.0,
+            reserveWarningLiters = 1.0,
+            defaultPricePerLiter = 104.2,
+            estimatedDailyKm = 20.0,
+            fallbackMileageKmpl = 46.0,
+            serviceIntervalKm = 3_000.0,
+            serviceIntervalMonths = 4
+        )
+        val oldService = com.fuelpulse.app.model.ServiceLog("s1", "sc1", now - 115 * day, 10_000.0, 1200.0, "Oil")
+        val overdue = FuelCalculator.computeServiceSummary(scooter, 13_100.0, listOf(oldService), now)
+        assertEquals(com.fuelpulse.app.model.ServiceDueStatus.OVERDUE, overdue.status)
+        assertTrue(overdue.kmRemaining < 0)
+
+        // Logging a fresh service resets the countdown cleanly
+        val newService = com.fuelpulse.app.model.ServiceLog("s2", "sc1", now, 13_100.0, 1350.0, "Full service")
+        val reset = FuelCalculator.computeServiceSummary(scooter, 13_100.0, listOf(oldService, newService), now)
+        assertEquals(com.fuelpulse.app.model.ServiceDueStatus.OK, reset.status)
+        assertEquals(3_000.0, reset.kmRemaining, 0.1)
+        assertEquals(0.0f, reset.kmProgress, 0.001f)
+    }
+}

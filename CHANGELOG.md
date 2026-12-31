@@ -1,0 +1,59 @@
+# FuelPulse Changelog
+
+All notable versions, improvements, and changes to **FuelPulse** (`com.fuelpulse.app`) are documented below.
+Timestamps are recorded in **IST (UTC+5:30)**.
+
+> **Note on `v1.0.0`:** The initial interactive concept preview was created on 30 Dec 2026 at 8:11 PM IST. No standalone `v1.0.0` APK binary was archived; downloadable Android APK releases start from **`v1.1.0`**.
+
+---
+
+## Release Overview
+
+| Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
+| --- | --- | --- | --- | --- | --- |
+| **`v2.2.0`** | 30 Dec 2026, 10:50 PM IST | `6` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.2.0/FuelPulse-v2.2.0.apk) |
+| **`v2.1.0`** | 30 Dec 2026, 10:21 PM IST | `5` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.1.0/FuelPulse-v2.1.0.apk) |
+| **`v2.0.0`** | 30 Dec 2026, 9:44 PM IST | `4` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.0.0/FuelPulse-v2.0.0.apk) |
+| **`v1.2.0`** | 30 Dec 2026, 8:53 PM IST | `3` | `35` (Android 15) | 15.8 MiB (16.5 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v1.2.0/FuelPulse-v1.2.0.apk) |
+| **`v1.1.0`** | 30 Dec 2026, 8:37 PM IST | `2` | `35` (Android 15) | 15.7 MiB (16.5 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v1.1.0/FuelPulse-v1.1.0.apk) |
+| **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
+
+---
+
+## `v2.2.0` — Streamlined Tracking Release *(30 Dec 2026, 10:50 PM IST)*
+- **Simplified Daily km Flow:** Removed the experimental daily distance estimator sheet and `odometer_snapshots` auto-learning table based on user feedback.
+- **Database Cleanup:** Reverted local Room database schema cleanly back to `v1` with downgrade protection (`fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)`).
+- **Stability:** Kept all `v2.0.0` features intact (`Home`, `Fuel`, `Service`, `Ride`, `Garage`, GPS Auto-Ride, CSV export, Hinglish/English toggle).
+- **Verification:** `FuelCalculatorTest` — 9/9 passed.
+- **SHA-256:** `75852aec52f098c2c3e47d359912b4037ab0b5c321c1cf6778ad74f63c8dc7ac`
+
+## `v2.1.0` — Daily Distance Estimator Experiment *(30 Dec 2026, 10:21 PM IST)*
+- **Odometer Snapshot Auto-Learning:** Added Room schema `v2` (`odometer_snapshots` table) and `MIGRATION_1_2` to learn daily km from odometer updates without GPS.
+- **10-Second Daily km Estimator:** Added quick routine calculator bottom sheet (`DailyKmEstimatorSheet`) with preset commute options.
+- **UI Indicators:** Added daily km source badges (`GPS` / `Auto Meter` / `Auto Fuel` / `Estimate`) on the Dashboard and a quick shortcut in Garage.
+- **Verification:** `FuelCalculatorTest` — 11/11 passed. *(Superseded by `v2.2.0`, which removed this experiment.)*
+- **SHA-256:** `f40254a17485d0590434352c75777ccc463f9e19d94161af196dbd24cde460fd`
+
+## `v2.0.0` — Room SQLite & Material 3 Architecture Upgrade *(30 Dec 2026, 9:44 PM IST)*
+- **Offline Room Database:** Migrated storage to Room `2.8.5` SQLite with KSP `2.3.10`, Kotlin `2.4.10`, Gradle `9.3.1`, and AGP `9.1.1`.
+- **Android 16 Ready:** Upgraded `targetSdk` to `36` (`compileSdk 37`, `minSdk 26`).
+- **5-Tab Material 3 Interface:** Dedicated screens for `Home`, `Fuel`, `Service`, `Ride`, and `Garage`.
+- **Service Tracker:** Log service date, odometer, cost, and notes with dual **km / days** countdown progress bars that automatically reset on new entries.
+- **Quality-of-Life Improvements:** Added `DatePickerDialog` on fuel and service forms, CSV export, Hinglish/English language switch, monochrome status-bar notification icon (`ic_notif_fuel.xml`), and reboot-safe `BootRescheduleReceiver`.
+- **Verification:** `FuelCalculatorTest` — 9/9 passed.
+- **SHA-256:** `3fae595d01bda1fe61df9d92e55a130787ef68d1b6f353c26a153154e7e007a7`
+
+## `v1.2.0` — Automatic GPS Ride Tracking *(30 Dec 2026, 8:53 PM IST)*
+- **Auto-Ride GPS Service:** Added foreground location tracking (`ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`) to detect rides, calculate distance/speed, and update odometer automatically.
+- **Built for Android 8.0–15:** `minSdk 26`, `targetSdk 35`.
+- **SHA-256:** `3ba0b3b91d3139d536b8cba8ccbde1545cecaa84723d65be2bec0e504ebf19e0`
+
+## `v1.1.0` — First Offline Android APK *(30 Dec 2026, 8:37 PM IST)*
+- **Core Fuel Logging & Alerts:** Initial standalone Android APK (`com.fuelpulse.app`) supporting offline fuel entries, mileage (`km/L`) calculation, and reserve refuel warning alerts.
+- **Notification Scheduling:** Included `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED` permissions so refuel reminders reschedule after phone restarts.
+- **Built for Android 8.0–15:** `minSdk 26`, `targetSdk 35`.
+- **SHA-256:** `fa98520b01b42a7588573f5947fdaf299c5022ed36f189da6898453a5489d70f`
+
+## `v1.0.0` — Initial Concept Preview *(30 Dec 2026, 8:11 PM IST)*
+- First interactive prototype (`fuelpulse_preview.html`) defining the FuelPulse workflow: logging fuel fill-ups, calculating `km/L` mileage, and warning riders before hitting reserve.
+- *No standalone APK file was archived for `v1.0.0`.*

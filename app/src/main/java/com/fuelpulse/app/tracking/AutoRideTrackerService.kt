@@ -1,0 +1,435 @@
+package com.fuelpulse.app.tracking
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.fuelpulse.app.MainActivity
+import com.fuelpulse.app.R
+import com.fuelpulse.app.data.FuelRepository
+import com.fuelpulse.app.model.FuelCalculator
+import com.fuelpulse.app.model.RefuelStatus
+import com.fuelpulse.app.model.TripLog
+import com.fuelpulse.app.notifications.RefuelReminderScheduler
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class LiveRideState(
+    val isServiceRunning: Boolean = false,
+    val isRidingDetected: Boolean = false,
+    val currentSpeedKmh: Double = 0.0,
+    val maxSpeedKmh: Double = 0.0,
+    val currentTripKm: Double = 0.0,
+    val tripDurationSec: Long = 0L,
+    val gpsAccuracyMeters: Float? = null,
+    val stopCountdownSec: Int? = null,
+    val lastSavedSummary: String? = null,
+    val gpsError: String? = null
+)
+
+object RideTrackerBus {
+    private val _state = MutableStateFlow(LiveRideState())
+    val state: StateFlow<LiveRideState> = _state.asStateFlow()
+
+    private val _tripSavedEvent = MutableStateFlow(0L)
+    val tripSavedEvent: StateFlow<Long> = _tripSavedEvent.asStateFlow()
+
+    fun update(transform: (LiveRideState) -> LiveRideState) {
+        _state.update(transform)
+    }
+
+    fun notifyTripSaved() {
+        _tripSavedEvent.value = System.currentTimeMillis()
+    }
+}
+
+class AutoRideTrackerService : Service(), LocationListener {
+
+    private lateinit var locationManager: LocationManager
+    private lateinit var repo: FuelRepository
+
+    private var lastLocation: Location? = null
+    private var consecutiveMovingSamples = 0
+    private var rideActive = false
+    private var rideStartMs = 0L
+    private var lastMovingMs = 0L
+    private var tripDistanceMeters = 0.0
+    private var maxSpeedKmh = 0.0
+    private var speedSumKmh = 0.0
+    private var speedSamples = 0
+    private var autoDetectedCurrentTrip = true
+
+    override fun onCreate() {
+        super.onCreate()
+        repo = FuelRepository(this)
+        locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        ensureChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                finalizeTripIfWorthSaving(minKm = 0.15)
+                stopTrackingAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_SAVE_NOW -> {
+                finalizeTripIfWorthSaving(minKm = 0.05)
+                updateNotification()
+                return START_STICKY
+            }
+            ACTION_DISCARD -> {
+                resetTripCounters()
+                updateNotification()
+                return START_STICKY
+            }
+            ACTION_MANUAL_START -> {
+                if (!rideActive) {
+                    rideActive = true
+                    autoDetectedCurrentTrip = false
+                    rideStartMs = System.currentTimeMillis()
+                    lastMovingMs = rideStartMs
+                    tripDistanceMeters = 0.0
+                    maxSpeedKmh = 0.0
+                    speedSumKmh = 0.0
+                    speedSamples = 0
+                }
+            }
+        }
+
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
+        startGpsUpdates()
+        RideTrackerBus.update {
+            it.copy(
+                isServiceRunning = true,
+                isRidingDetected = rideActive,
+                gpsError = null
+            )
+        }
+        return START_STICKY
+    }
+
+    private fun startGpsUpdates() {
+        val hasFine = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine) {
+            RideTrackerBus.update { it.copy(gpsError = "Location permission missing") }
+            return
+        }
+        runCatching {
+            locationManager.removeUpdates(this)
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    2_000L,
+                    3f,
+                    this
+                )
+            } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER,
+                    3_000L,
+                    5f,
+                    this
+                )
+            } else {
+                RideTrackerBus.update { it.copy(gpsError = "Turn on phone GPS / Location") }
+            }
+        }.onFailure { err ->
+            RideTrackerBus.update { it.copy(gpsError = err.message ?: "GPS unavailable") }
+        }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        val now = System.currentTimeMillis()
+        val accuracy = if (location.hasAccuracy()) location.accuracy else 999f
+
+        val prev = lastLocation
+        var stepMeters = 0.0
+        var speedKmh = if (location.hasSpeed()) (location.speed * 3.6) else 0.0
+
+        if (prev != null) {
+            stepMeters = prev.distanceTo(location).toDouble()
+            val dtSec = max(0.5, (location.time - prev.time) / 1000.0)
+            if (!location.hasSpeed() || speedKmh <= 0.2) {
+                speedKmh = (stepMeters / dtSec) * 3.6
+            }
+        }
+        if (speedKmh > FuelCalculator.MAX_PLAUSIBLE_SPEED_KMH) {
+            speedKmh = 0.0
+        }
+
+        // Auto-detect ride start when moving faster than walking (~12 km/h) twice in a row
+        if (!rideActive) {
+            if (accuracy <= FuelCalculator.MAX_GPS_ACCURACY_METERS &&
+                speedKmh >= FuelCalculator.RIDE_START_SPEED_KMH
+            ) {
+                consecutiveMovingSamples++
+                if (consecutiveMovingSamples >= 2) {
+                    rideActive = true
+                    autoDetectedCurrentTrip = true
+                    rideStartMs = now
+                    lastMovingMs = now
+                    tripDistanceMeters = 0.0
+                    maxSpeedKmh = speedKmh
+                    speedSumKmh = speedKmh
+                    speedSamples = 1
+                }
+            } else {
+                consecutiveMovingSamples = 0
+            }
+        } else {
+            val acceptStep = prev != null && FuelCalculator.shouldAcceptGpsStep(accuracy, stepMeters, speedKmh)
+            if (acceptStep) {
+                tripDistanceMeters += stepMeters
+                maxSpeedKmh = max(maxSpeedKmh, speedKmh)
+                if (speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH) {
+                    speedSumKmh += speedKmh
+                    speedSamples++
+                }
+            }
+
+            if (speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH) {
+                lastMovingMs = now
+            }
+
+            val idleSec = ((now - lastMovingMs) / 1000L).toInt()
+            val countdown = if (idleSec >= 10) {
+                (AUTO_STOP_IDLE_SEC - idleSec).coerceAtLeast(0)
+            } else null
+
+            if (idleSec >= AUTO_STOP_IDLE_SEC) {
+                finalizeTripIfWorthSaving(minKm = 0.2)
+            }
+
+            val durSec = if (rideActive) ((now - rideStartMs) / 1000L).coerceAtLeast(0L) else 0L
+            RideTrackerBus.update {
+                it.copy(
+                    isServiceRunning = true,
+                    isRidingDetected = rideActive,
+                    currentSpeedKmh = speedKmh,
+                    maxSpeedKmh = maxSpeedKmh,
+                    currentTripKm = tripDistanceMeters / 1000.0,
+                    tripDurationSec = durSec,
+                    gpsAccuracyMeters = accuracy,
+                    stopCountdownSec = countdown,
+                    gpsError = null
+                )
+            }
+            lastLocation = location
+            updateNotification()
+            return
+        }
+
+        lastLocation = location
+        RideTrackerBus.update {
+            it.copy(
+                isServiceRunning = true,
+                isRidingDetected = false,
+                currentSpeedKmh = if (accuracy <= 40f) speedKmh else 0.0,
+                gpsAccuracyMeters = accuracy,
+                stopCountdownSec = null,
+                gpsError = null
+            )
+        }
+        updateNotification()
+    }
+
+    private fun finalizeTripIfWorthSaving(minKm: Double) {
+        val distKm = tripDistanceMeters / 1000.0
+        if (rideActive && distKm >= minKm) {
+            val vehicles = repo.loadVehicles()
+            val activeId = repo.loadActiveVehicleId()
+                ?.takeIf { id -> vehicles.any { it.id == id } }
+                ?: vehicles.first().id
+            val now = System.currentTimeMillis()
+            val avgSpeed = if (speedSamples > 0) speedSumKmh / speedSamples else 0.0
+            val trip = TripLog(
+                id = "trip_$now",
+                vehicleId = activeId,
+                startTimeMs = rideStartMs,
+                endTimeMs = now,
+                distanceKm = distKm,
+                maxSpeedKmh = maxSpeedKmh,
+                avgSpeedKmh = avgSpeed,
+                autoDetected = autoDetectedCurrentTrip
+            )
+            val newOdo = repo.appendTripAndAdvanceOdometer(trip)
+            val activeVehicle = vehicles.firstOrNull { it.id == activeId }
+            if (activeVehicle != null) {
+                val analytics = FuelCalculator.analyze(
+                    vehicle = activeVehicle,
+                    entries = repo.loadEntries(),
+                    manualOdometerKm = newOdo,
+                    trips = repo.loadTrips(),
+                    nowMs = now
+                )
+                RefuelReminderScheduler.scheduleForAnalytics(
+                    this,
+                    analytics,
+                    repo.isRemindersEnabled(),
+                    repo.isHinglish()
+                )
+                if (analytics.status == RefuelStatus.REFUEL_TODAY && repo.isRemindersEnabled()) {
+                    RefuelReminderScheduler.showNotificationNow(
+                        this,
+                        "Petrol Warning: ${activeVehicle.name}",
+                        "Trip saved (+${"%.2f".format(distKm)} km). Reserve aa gaya hai — aaj petrol bharwa lo!"
+                    )
+                }
+            }
+            RideTrackerBus.update {
+                it.copy(lastSavedSummary = "Auto-saved +${"%.2f".format(distKm)} km")
+            }
+            RideTrackerBus.notifyTripSaved()
+        }
+        resetTripCounters()
+    }
+
+    private fun resetTripCounters() {
+        rideActive = false
+        consecutiveMovingSamples = 0
+        tripDistanceMeters = 0.0
+        maxSpeedKmh = 0.0
+        speedSumKmh = 0.0
+        speedSamples = 0
+        RideTrackerBus.update {
+            it.copy(
+                isRidingDetected = false,
+                currentTripKm = 0.0,
+                tripDurationSec = 0L,
+                maxSpeedKmh = 0.0,
+                stopCountdownSec = null
+            )
+        }
+    }
+
+    private fun stopTrackingAndSelf() {
+        runCatching { locationManager.removeUpdates(this) }
+        RideTrackerBus.update {
+            LiveRideState(
+                isServiceRunning = false,
+                lastSavedSummary = it.lastSavedSummary
+            )
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun ensureChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(
+                CHANNEL_ID,
+                "Auto Ride GPS Tracker",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Live speedometer and automatic trip distance tracking."
+            }
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(ch)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, AutoRideTrackerService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val st = RideTrackerBus.state.value
+        val title = if (rideActive) {
+            "Riding · ${st.currentSpeedKmh.roundToInt()} km/h"
+        } else {
+            "FuelPulse Auto-Ride Ready"
+        }
+        val text = if (rideActive) {
+            "Trip: ${"%.2f".format(tripDistanceMeters / 1000.0)} km · Auto-saves when stopped"
+        } else {
+            "Waiting for bike/car speed >= 12 km/h to auto-track km"
+        }
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notif_fuel)
+            .setColor(0xFFF59E0B.toInt())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openIntent)
+            .addAction(0, "Stop", stopIntent)
+            .build()
+    }
+
+    private fun updateNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        runCatching { locationManager.removeUpdates(this) }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "fuelpulse_auto_ride_gps"
+        private const val NOTIFICATION_ID = 2002
+        private const val AUTO_STOP_IDLE_SEC = 180 // 3 minutes stopped = trip saved
+
+        const val ACTION_START = "com.fuelpulse.app.action.START_TRACKING"
+        const val ACTION_MANUAL_START = "com.fuelpulse.app.action.MANUAL_START"
+        const val ACTION_SAVE_NOW = "com.fuelpulse.app.action.SAVE_NOW"
+        const val ACTION_DISCARD = "com.fuelpulse.app.action.DISCARD"
+        const val ACTION_STOP = "com.fuelpulse.app.action.STOP_TRACKING"
+
+        fun start(context: Context, manualStart: Boolean = false) {
+            val intent = Intent(context, AutoRideTrackerService::class.java).apply {
+                action = if (manualStart) ACTION_MANUAL_START else ACTION_START
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun sendAction(context: Context, action: String) {
+            val intent = Intent(context, AutoRideTrackerService::class.java).apply {
+                this.action = action
+            }
+            context.startService(intent)
+        }
+    }
+}

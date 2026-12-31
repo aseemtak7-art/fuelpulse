@@ -1,0 +1,25 @@
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local environment / SDK paths
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# Signing & Secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Built APKs (distributed via GitHub Releases)
+*.apk
+*.aab
+
+# OS files
+.DS_Store
+Thumbs.db

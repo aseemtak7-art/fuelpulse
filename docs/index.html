@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FuelPulse — Offline Mileage, Refuel Alert & Service Tracker for Android</title>
+  <meta name="description" content="Download FuelPulse v2.2.0 APK for Android. Track real km/L mileage, get refuel-day warnings, log services, and monitor rides 100% offline with Room SQLite — no login required." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F59E0B'/%3E%3Cpath d='M8 25V9a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M19 13h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0v-7l-3-3M11 12h5M6 25h15' stroke='%230B0D12' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" id="brand-logo" aria-label="FuelPulse Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 22V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"/>
+            <path d="M14 9h2a2 2 0 0 1 2 2v6a2 2 0 0 0 2 2 1 1 0 0 0 1-1V9.5L18.5 7"/>
+            <path d="M6 9h5"/>
+            <path d="M2 22h14"/>
+          </svg>
+        </span>
+        <span class="brand-text">FuelPulse</span>
+      </a>
+
+      <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#calculator" data-i18n="nav_calc">Calculator</a>
+        <a href="#vehicles" data-i18n="nav_vehicles">Vehicles</a>
+        <a href="#install" data-i18n="nav_install">Install Guide</a>
+        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="lang-toggle" id="lang-toggle" aria-label="Switch language between Hinglish and English">
+          <span id="lang-label">Hinglish</span>
+        </button>
+        <a href="#download" class="btn btn-primary btn-sm" id="nav-download-btn" data-i18n="nav_download">Download APK</a>
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <a href="#features" data-i18n="nav_features">Features</a>
+      <a href="#calculator" data-i18n="nav_calc">Calculator</a>
+      <a href="#vehicles" data-i18n="nav_vehicles">Vehicles</a>
+      <a href="#install" data-i18n="nav_install">Install Guide</a>
+      <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      <a href="#download" class="btn btn-primary" data-i18n="nav_download">Download APK</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-media" aria-hidden="true">
+        <img src="assets/fuelpulse-hero.jpg" alt="Matte-black Indian commuter bike and scooter parked on dark asphalt with warm amber light" class="hero-img" />
+        <div class="hero-scrim"></div>
+      </div>
+
+      <div class="container hero-content">
+        <div class="hero-copy">
+          <p class="eyebrow" data-i18n="hero_eyebrow">ANDROID APP · v2.2.0 · 100% OFFLINE</p>
+          <h1 data-i18n="hero_title">Know your exact mileage. Refuel on the right day.</h1>
+          <p class="hero-subtitle" data-i18n="hero_subtitle">
+            FuelPulse tracks real full-to-full mileage (km/L), predicts when your tank hits reserve, logs service intervals, and runs completely offline on your phone — no login, no ads, no cloud tracking.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#download" class="btn btn-primary btn-lg" id="hero-download-btn">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="hero_btn_dl">Download APK (20 MB)</span>
+            </a>
+            <a href="#install" class="btn btn-secondary btn-lg" id="hero-guide-btn" data-i18n="hero_btn_guide">How to Install</a>
+          </div>
+
+          <dl class="hero-meta">
+            <div>
+              <dt data-i18n="meta_ver">Version</dt>
+              <dd class="mono">v2.2.0</dd>
+            </div>
+            <div>
+              <dt data-i18n="meta_android">Android</dt>
+              <dd class="mono">8.0+ (API 26)</dd>
+            </div>
+            <div>
+              <dt data-i18n="meta_storage">Storage</dt>
+              <dd data-i18n="meta_storage_val">Local Room DB</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="feat_eyebrow">BUILT FOR DAILY RIDERS</p>
+          <h2 data-i18n="feat_title">Everything you need for bike &amp; scooter fuel care</h2>
+          <p class="section-desc" data-i18n="feat_desc">Designed around quick pump entries, clear INR (₹) numbers, and automatic warnings that work even when your phone restarts.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3><span class="accent-index">01</span> <span data-i18n="f1_t">Full-to-Full Mileage (km/L)</span></h3>
+            <p data-i18n="f1_d">Enter date, odometer reading, liters or rupees paid (₹), and toggle full tank. FuelPulse calculates accurate average mileage and cost per km automatically.</p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="accent-index">02</span> <span data-i18n="f2_t">Refuel-Day Warning Alert</span></h3>
+            <p data-i18n="f2_d">Based on your real average mileage and daily riding km, FuelPulse predicts the exact day you reach reserve and schedules a reboot-safe notification.</p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="accent-index">03</span> <span data-i18n="f3_t">Next Service Due Tracker</span></h3>
+            <p data-i18n="f3_d">Visual dual progress bars track service countdown in both kilometers and days. Log a fresh service with cost and notes to reset the cycle automatically.</p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="accent-index">04</span> <span data-i18n="f4_t">Optional GPS Ride Tracker</span></h3>
+            <p data-i18n="f4_d">Switch on Auto-Ride when you want GPS to detect rides, measure speed and distance, filter noisy indoor jumps, and update your odometer automatically.</p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="accent-index">05</span> <span data-i18n="f5_t">Multi-Vehicle Garage</span></h3>
+            <p data-i18n="f5_d">Manage bikes, scooters, and cars from one switcher. Each vehicle keeps its own tank size, reserve level, fuel logs, mileage trend, and service schedule.</p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="accent-index">06</span> <span data-i18n="f6_t">Offline CSV Export &amp; Hinglish</span></h3>
+            <p data-i18n="f6_d">Export your entire fill-up log as CSV anytime. Switch smoothly between Hinglish and English alerts and screens inside Garage settings.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Calculator -->
+    <section class="section section-alt" id="calculator">
+      <div class="container">
+        <div class="calc-layout">
+          <div class="calc-intro">
+            <p class="eyebrow" data-i18n="calc_eyebrow">LIVE PREVIEW</p>
+            <h2 data-i18n="calc_title">Try the FuelPulse mileage &amp; refuel estimator</h2>
+            <p class="section-desc" data-i18n="calc_desc">Test the same core logic FuelPulse runs offline on your phone — adjust liters, odometer gap, and daily riding distance to see your predicted refuel day.</p>
+            <p class="calc-note" data-i18n="calc_note">This preview runs locally in your browser. Install the Android app to save logs, track service dates, and receive phone alerts.</p>
+          </div>
+
+          <div class="calc-panel" aria-label="Interactive FuelPulse mileage calculator">
+            <div class="calc-fields">
+              <div class="field">
+                <label for="calc-dist" data-i18n="c_dist">Distance since last full tank (km)</label>
+                <input type="number" id="calc-dist" min="10" max="2000" step="1" value="190" />
+              </div>
+              <div class="field">
+                <label for="calc-liters" data-i18n="c_liters">Fuel filled (liters)</label>
+                <input type="number" id="calc-liters" min="0.5" max="120" step="0.1" value="4.0" />
+              </div>
+              <div class="field">
+                <label for="calc-price" data-i18n="c_price">Petrol price (₹ / liter)</label>
+                <input type="number" id="calc-price" min="40" max="250" step="0.1" value="104.2" />
+              </div>
+              <div class="field">
+                <label for="calc-tank" data-i18n="c_tank">Tank capacity (liters)</label>
+                <input type="number" id="calc-tank" min="2" max="120" step="0.1" value="5.0" />
+              </div>
+              <div class="field">
+                <label for="calc-reserve" data-i18n="c_reserve">Reserve warning (liters)</label>
+                <input type="number" id="calc-reserve" min="0.3" max="30" step="0.1" value="1.0" />
+              </div>
+              <div class="field">
+                <label for="calc-daily" data-i18n="c_daily">Daily riding (km / day)</label>
+                <input type="number" id="calc-daily" min="1" max="400" step="1" value="22" />
+              </div>
+            </div>
+
+            <div class="calc-results" role="status" aria-live="polite">
+              <div class="result-item">
+                <span class="result-label" data-i18n="r_mileage">Avg Mileage</span>
+                <strong class="result-val amber mono" id="res-mileage">47.5 km/L</strong>
+              </div>
+              <div class="result-item">
+                <span class="result-label" data-i18n="r_costkm">Cost per km</span>
+                <strong class="result-val mono" id="res-costkm">₹2.19</strong>
+              </div>
+              <div class="result-item">
+                <span class="result-label" data-i18n="r_usable">Usable Range</span>
+                <strong class="result-val emerald mono" id="res-usable">190 km</strong>
+              </div>
+              <div class="result-item">
+                <span class="result-label" data-i18n="r_days">Next Refuel Alert</span>
+                <strong class="result-val mono" id="res-days">In ~9 days</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pre-configured Vehicles -->
+    <section class="section" id="vehicles">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="veh_eyebrow">CUSTOMIZABLE PROFILES</p>
+          <h2 data-i18n="veh_title">Generic starter profiles for any vehicle</h2>
+          <p class="section-desc" data-i18n="veh_desc">Start with Scooter, Bike, or Car defaults and rename or edit tank size, reserve warning, and service interval anytime.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="preset-table">
+            <thead>
+              <tr>
+                <th data-i18n="th_model">Starter Profile</th>
+                <th data-i18n="th_type">Type</th>
+                <th data-i18n="th_service">Default Service</th>
+                <th data-i18n="th_tank">Default Tank</th>
+                <th data-i18n="th_reserve">Reserve Warn</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="model-name">My Scooter</td>
+                <td>Scooter</td>
+                <td class="mono">3,500 km / 4 mo</td>
+                <td class="mono">5.0 L</td>
+                <td class="mono">1.0 L</td>
+              </tr>
+              <tr>
+                <td class="model-name">My Bike</td>
+                <td>Bike</td>
+                <td class="mono">4,000 km / 5 mo</td>
+                <td class="mono">10.0 L</td>
+                <td class="mono">1.5 L</td>
+              </tr>
+              <tr>
+                <td class="model-name">My Car</td>
+                <td>Car</td>
+                <td class="mono">10,000 km / 12 mo</td>
+                <td class="mono">35.0 L</td>
+                <td class="mono">5.0 L</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section class="section section-alt" id="download">
+      <div class="container">
+        <div class="download-box">
+          <div class="download-info">
+            <p class="eyebrow" data-i18n="dl_eyebrow">OFFICIAL ANDROID BUILD</p>
+            <h2 data-i18n="dl_title">Download FuelPulse v2.2.0</h2>
+            <p class="section-desc" data-i18n="dl_desc">Direct APK download for Android phones. No Play Store fees, no sign-up, and no internet connection required after install.</p>
+
+            <div class="dl-actions">
+              <a href="#" class="btn btn-primary btn-lg" id="direct-apk-btn" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span data-i18n="dl_btn">Download FuelPulse-v2.2.0.apk</span>
+              </a>
+              <button type="button" class="btn btn-secondary btn-lg" id="copy-link-btn" data-i18n="dl_copy_link">Copy Download Link</button>
+            </div>
+
+            <p class="dl-hint" id="dl-hint" data-i18n="dl_access_note">
+              Direct download — verify file integrity anytime using the SHA-256 checksum.
+            </p>
+          </div>
+
+          <div class="download-specs">
+            <div class="spec-row">
+              <span data-i18n="spec_file">File name</span>
+              <code class="mono">FuelPulse-v2.2.0.apk</code>
+            </div>
+            <div class="spec-row">
+              <span data-i18n="spec_pkg">Package</span>
+              <code class="mono">com.fuelpulse.app</code>
+            </div>
+            <div class="spec-row">
+              <span data-i18n="spec_ver">Version</span>
+              <code class="mono">2.2.0 (Build 6)</code>
+            </div>
+            <div class="spec-row">
+              <span data-i18n="spec_size">APK size</span>
+              <code class="mono">20 MB (19.1 MiB)</code>
+            </div>
+            <div class="spec-row">
+              <span data-i18n="spec_sdk">Compatibility</span>
+              <code class="mono">Android 8.0+ · Target 16</code>
+            </div>
+            <div class="spec-hash">
+              <div class="hash-head">
+                <span>SHA-256</span>
+                <button type="button" class="copy-mini" id="copy-sha-btn" data-i18n="copy">Copy</button>
+              </div>
+              <code class="mono hash-text" id="sha256-value">75852aec52f098c2c3e47d359912b4037ab0b5c321c1cf6778ad74f63c8dc7ac</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install Guide -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="inst_eyebrow">SETUP IN 60 SECONDS</p>
+          <h2 data-i18n="inst_title">How to install FuelPulse APK</h2>
+          <p class="section-desc" data-i18n="inst_desc">Because FuelPulse is distributed directly outside the Play Store, Android will show one quick confirmation prompt.</p>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="step-card">
+            <span class="step-num mono">01</span>
+            <h3 data-i18n="s1_t">Download the APK</h3>
+            <p data-i18n="s1_d">Tap the Download APK button above and wait for <code>FuelPulse-v2.2.0.apk</code> (20 MB) to finish saving on your phone.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-num mono">02</span>
+            <h3 data-i18n="s2_t">Allow Unknown Apps</h3>
+            <p data-i18n="s2_d">Open the downloaded file. If prompted, tap <strong>Settings</strong> and turn on <em>Allow from this source</em> for your browser or Files app.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-num mono">03</span>
+            <h3 data-i18n="s3_t">Install &amp; Start Offline</h3>
+            <p data-i18n="s3_d">Tap <strong>Install</strong>, open FuelPulse, select your bike or scooter (or add a custom one), and log your first fill-up.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Privacy & Permissions -->
+    <section class="section section-alt" id="privacy">
+      <div class="container privacy-grid">
+        <div>
+          <p class="eyebrow" data-i18n="priv_eyebrow">PRIVACY FIRST</p>
+          <h2 data-i18n="priv_title">Your fuel data stays on your phone</h2>
+          <p class="section-desc" data-i18n="priv_desc">FuelPulse has no account login, no remote server, and no third-party ad SDKs. Every fill-up, service record, and GPS ride lives inside your local Room SQLite database.</p>
+        </div>
+
+        <ul class="perm-list">
+          <li>
+            <strong data-i18n="p1_t">Notifications</strong>
+            <span data-i18n="p1_d">Used only to send your scheduled refuel-day reminder and optional test alerts.</span>
+          </li>
+          <li>
+            <strong data-i18n="p2_t">Boot Completed</strong>
+            <span data-i18n="p2_d">Reschedules your refuel alarm automatically after your phone restarts.</span>
+          </li>
+          <li>
+            <strong data-i18n="p3_t">Location (Optional)</strong>
+            <span data-i18n="p3_d">Requested only if you turn on Auto-Ride GPS tracking. FuelPulse works completely without it.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container faq-container">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="faq_eyebrow">COMMON QUESTIONS</p>
+          <h2 data-i18n="faq_title">Frequently asked questions</h2>
+        </div>
+
+        <div class="faq-list" id="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="q1">Is FuelPulse completely free and offline?</summary>
+            <p data-i18n="a1">Yes. FuelPulse is free to use, requires no login, and stores all records locally on your device using Room SQLite.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q2">How accurate is the mileage (km/L) calculation?</summary>
+            <p data-i18n="a2">FuelPulse computes exact full-to-full tank mileage between consecutive full fill-ups. Partial fill-ups are accumulated into the next full refill for accurate averages.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q3">Why does Android show a warning when installing an APK?</summary>
+            <p data-i18n="a3">Android shows a standard security prompt for any app installed outside Google Play. You can verify the downloaded file matches the SHA-256 checksum listed above.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q4">Do I have to keep GPS on to use FuelPulse?</summary>
+            <p data-i18n="a4">No. GPS Auto-Ride is completely optional. You can track mileage, refuel alerts, and service intervals manually by updating your odometer and fuel logs.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q5">Will updating to a newer APK erase my logs?</summary>
+            <p data-i18n="a5">Updating normally from v2.0.0 keeps your existing Room database intact. Uninstalling the app before reinstalling will delete local records, so export CSV first if needed.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">FuelPulse</p>
+        <p class="footer-copy" data-i18n="footer_copy">Offline mileage, refuel warning &amp; service tracker for Android.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#calculator" data-i18n="nav_calc">Calculator</a>
+        <a href="#download" data-i18n="nav_download">Download APK</a>
+        <a href="#privacy" data-i18n="footer_privacy">Privacy</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
