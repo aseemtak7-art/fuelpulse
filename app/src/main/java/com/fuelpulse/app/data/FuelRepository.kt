@@ -48,6 +48,15 @@ class FuelRepository(context: Context) {
         vehicleDao.upsert(vehicle.toEntity())
     }
 
+    suspend fun updateVehicle(vehicle: Vehicle) {
+        val currentDbOdo = vehicleDao.getById(vehicle.id)?.currentOdometerKm ?: vehicle.currentOdometerKm
+        vehicleDao.update(
+            vehicle.toEntity().copy(
+                currentOdometerKm = maxOf(currentDbOdo, vehicle.currentOdometerKm)
+            )
+        )
+    }
+
     suspend fun deleteVehicle(vehicleId: String) {
         vehicleDao.deleteById(vehicleId)
     }

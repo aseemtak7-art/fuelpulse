@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -18,10 +19,11 @@ interface VehicleDao {
     @Query("SELECT * FROM vehicles WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): VehicleEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // True SQLite UPSERT (never DELETE+INSERT), so ForeignKey CASCADE will not wipe fuel/service/trip logs.
+    @Upsert
     suspend fun upsert(vehicle: VehicleEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(vehicles: List<VehicleEntity>)
 
     @Update

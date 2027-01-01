@@ -11,7 +11,8 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
-| **`v2.7.1`** | 31 Dec 2026, 6:11 PM IST | `13` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.1.apk) |
+| **`v2.7.2`** | 1 Jan 2027, 9:08 PM IST | `14` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.2.apk) |
+| **`v2.7.1`** | 31 Dec 2026, 6:11 PM IST | `13` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.1/FuelPulse-v2.7.1.apk) |
 | **`v2.7.0`** | 31 Dec 2026, 5:48 PM IST | `12` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.0/FuelPulse-v2.7.0.apk) |
 | **`v2.6.1`** | 31 Dec 2026, 5:31 PM IST | `11` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.6.1/FuelPulse-v2.6.1.apk) |
 | **`v2.6.0`** | 31 Dec 2026, 5:24 PM IST | `10` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.6.0/FuelPulse-v2.6.0.apk) |
@@ -25,6 +26,13 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.7.2` — Critical Fix: Editing a Vehicle No Longer Resets Fuel Logs *(1 Jan 2027, 9:08 PM IST)*
+- **Fixed `ON DELETE CASCADE` Wipe Bug:** Previously, editing a vehicle in **Garage → Edit** called `VehicleDao.upsert` using `@Insert(onConflict = OnConflictStrategy.REPLACE)`. In SQLite, `REPLACE` executes `DELETE` + `INSERT`, which triggered `ForeignKey.CASCADE` and erased all `fuel_logs`, `service_logs`, and `trip_logs` for that vehicle.
+- **Double-Layer Protection:** Switched `VehicleDao.upsert` / `upsertAll` to Room's true **`@Upsert`** (`INSERT ... ON CONFLICT DO UPDATE`, never `DELETE`), and updated `FuelViewModel.updateVehicle` to call explicit `FuelRepository.updateVehicle` (`@Update`) while preserving the latest DB odometer reading.
+- **Safe In-Place Update:** No database schema change (`version = 2` unchanged), so existing data stays intact when updating from `v2.5.0–v2.7.1`.
+- **Verification:** `FuelCalculatorTest` — **13/13 passed**.
+- **SHA-256:** `cde814c35abd9aea8056d0033eedd1d9e8fcdf8586b41bf6a68c510827f46181`
 
 ## `v2.7.1` — Faster 10 m Auto-Ride Start *(31 Dec 2026, 6:11 PM IST)*
 - **Reduced Auto-Start Displacement (`25 m → 10 m`):** Lowered `AUTO_START_MIN_DISPLACEMENT_METERS` to **`10 m`** and adjusted the accuracy multiplier (`1.5× → 0.75×`) so rides start much sooner outdoors while keeping a gentle `12–15 m` guard when indoor GPS accuracy is weak (`16–20 m`).

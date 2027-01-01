@@ -305,7 +305,7 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
             serviceIntervalMonths = serviceIntervalMonths.coerceIn(1, 36),
             reserveWarningKm = safeWarnKm
         )
-        viewModelScope.launch(Dispatchers.IO) { repo.upsertVehicle(updated) }
+        viewModelScope.launch(Dispatchers.IO) { repo.updateVehicle(updated) }
     }
 
     fun deleteVehicle(vehicleId: String) {
