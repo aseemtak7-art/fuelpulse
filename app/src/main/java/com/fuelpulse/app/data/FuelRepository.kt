@@ -65,6 +65,10 @@ class FuelRepository(context: Context) {
         vehicleDao.updateOdometer(vehicleId, odometerKm)
     }
 
+    suspend fun updateManualMileage(vehicleId: String, mileageKmpl: Double?) {
+        vehicleDao.updateManualMileage(vehicleId, mileageKmpl)
+    }
+
     suspend fun upsertFuelLog(entry: FillUpEntry) {
         fuelDao.upsert(entry.toEntity())
         val existingVehicle = vehicleDao.getById(entry.vehicleId) ?: return
@@ -192,7 +196,8 @@ class FuelRepository(context: Context) {
         serviceIntervalKm = serviceIntervalKm,
         serviceIntervalMonths = serviceIntervalMonths,
         currentOdometerKm = currentOdometerKm,
-        reserveWarningKm = reserveWarningKm
+        reserveWarningKm = reserveWarningKm,
+        manualMileageKmpl = manualMileageKmpl
     )
 
     private fun Vehicle.toEntity() = VehicleEntity(
@@ -207,7 +212,8 @@ class FuelRepository(context: Context) {
         serviceIntervalKm = serviceIntervalKm,
         serviceIntervalMonths = serviceIntervalMonths,
         currentOdometerKm = currentOdometerKm,
-        reserveWarningKm = reserveWarningKm
+        reserveWarningKm = reserveWarningKm,
+        manualMileageKmpl = manualMileageKmpl
     )
 
     private fun FuelLogEntity.toDomain() = FillUpEntry(

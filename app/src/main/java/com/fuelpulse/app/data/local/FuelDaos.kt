@@ -32,6 +32,9 @@ interface VehicleDao {
     @Query("UPDATE vehicles SET currentOdometerKm = :odometerKm WHERE id = :vehicleId")
     suspend fun updateOdometer(vehicleId: String, odometerKm: Double)
 
+    @Query("UPDATE vehicles SET manualMileageKmpl = :mileageKmpl, fallbackMileageKmpl = COALESCE(:mileageKmpl, fallbackMileageKmpl) WHERE id = :vehicleId")
+    suspend fun updateManualMileage(vehicleId: String, mileageKmpl: Double?)
+
     @Query("UPDATE vehicles SET currentOdometerKm = currentOdometerKm + :deltaKm WHERE id = :vehicleId")
     suspend fun incrementOdometer(vehicleId: String, deltaKm: Double)
 

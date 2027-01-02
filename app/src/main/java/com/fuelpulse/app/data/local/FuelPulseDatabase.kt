@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
         ServiceLogEntity::class,
         TripLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FuelPulseDatabase : RoomDatabase() {
@@ -36,6 +36,12 @@ abstract class FuelPulseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `vehicles` ADD COLUMN `manualMileageKmpl` REAL")
+            }
+        }
+
         fun getInstance(context: Context): FuelPulseDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
@@ -48,7 +54,7 @@ abstract class FuelPulseDatabase : RoomDatabase() {
                 FuelPulseDatabase::class.java,
                 "fuelpulse.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

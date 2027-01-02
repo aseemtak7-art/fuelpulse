@@ -48,6 +48,27 @@ class FuelCalculatorTest {
     }
 
     @Test
+    fun analyze_usesManualMileageOverrideEvenWithFullTankLogs() {
+        val day = 86_400_000L
+        val now = 100L * day
+        val entries = listOf(
+            FillUpEntry("1", "bike1", now - 10 * day, odometerKm = 1000.0, liters = 8.0, pricePerLiter = 100.0, isFullTank = true),
+            FillUpEntry("2", "bike1", now, odometerKm = 1250.0, liters = 5.0, pricePerLiter = 100.0, isFullTank = true)
+        )
+
+        // Logs average 50 km/L, but user taps Home mileage tile and sets 45 km/L manually
+        val manualBike = testBike.copy(manualMileageKmpl = 45.0, fallbackMileageKmpl = 45.0)
+        val overridden = FuelCalculator.analyze(manualBike, entries, manualOdometerKm = 1250.0, nowMs = now)
+        assertEquals(45.0, overridden.averageMileageKmpl, 0.01)
+        assertEquals(100.0 / 45.0, overridden.costPerKm, 0.01)
+        assertEquals(10.0 * 45.0, overridden.remainingKm, 0.5)
+
+        // Clearing manual override reverts cleanly to full-to-full calculated 50 km/L
+        val autoAgain = FuelCalculator.analyze(manualBike.copy(manualMileageKmpl = null), entries, manualOdometerKm = 1250.0, nowMs = now)
+        assertEquals(50.0, autoAgain.averageMileageKmpl, 0.1)
+    }
+
+    @Test
     fun analyze_triggersRefuelTodayByKmNotLiters() {
         val day = 86_400_000L
         val now = 100L * day

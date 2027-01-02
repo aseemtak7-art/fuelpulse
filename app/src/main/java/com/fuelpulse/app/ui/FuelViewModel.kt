@@ -236,6 +236,14 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateManualMileage(mileageKmpl: Double?) {
+        val activeId = uiState.value.activeVehicleId.ifBlank { return }
+        val safeMileage = mileageKmpl?.coerceIn(3.0, 150.0)
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.updateManualMileage(activeId, safeMileage)
+        }
+    }
+
     fun addVehicle(
         name: String,
         type: VehicleType,
@@ -293,6 +301,11 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         val safeMileage = fallbackMileage.coerceIn(5.0, 120.0)
         val safeWarnKm = reserveWarningKm.coerceIn(1.0, 300.0)
         val equivalentLiters = (safeWarnKm / safeMileage).coerceIn(0.2, safeTank * 0.45)
+        val nextManual = if (existing.manualMileageKmpl != null && kotlin.math.abs(safeMileage - existing.fallbackMileageKmpl) > 0.01) {
+            safeMileage
+        } else {
+            existing.manualMileageKmpl
+        }
         val updated = existing.copy(
             name = name.trim(),
             type = type,
@@ -303,7 +316,8 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
             fallbackMileageKmpl = safeMileage,
             serviceIntervalKm = serviceIntervalKm.coerceIn(500.0, 50_000.0),
             serviceIntervalMonths = serviceIntervalMonths.coerceIn(1, 36),
-            reserveWarningKm = safeWarnKm
+            reserveWarningKm = safeWarnKm,
+            manualMileageKmpl = nextManual
         )
         viewModelScope.launch(Dispatchers.IO) { repo.updateVehicle(updated) }
     }

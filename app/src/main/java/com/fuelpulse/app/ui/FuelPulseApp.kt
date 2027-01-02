@@ -187,6 +187,7 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                         },
                         onOpenServiceTab = { tab = FuelTab.SERVICE },
                         onUpdateOdometer = vm::updateCurrentOdometer,
+                        onUpdateMileage = vm::updateManualMileage,
                         onResetDemoData = vm::resetDemoData,
                         onTestWarning = triggerTestNotification,
                         bottomPadding = bottomPad

@@ -38,7 +38,8 @@ data class Vehicle(
     val serviceIntervalKm: Double = 3_500.0,
     val serviceIntervalMonths: Int = 5,
     val currentOdometerKm: Double = 0.0,
-    val reserveWarningKm: Double = 10.0
+    val reserveWarningKm: Double = 10.0,
+    val manualMileageKmpl: Double? = null
 )
 
 data class VehiclePreset(
@@ -371,14 +372,15 @@ object FuelCalculator {
         if (sorted.isEmpty()) {
             val baseOdo = maxOf(manualOdometerKm ?: 0.0, vehicle.currentOdometerKm, latestServiceOdo)
             val serviceSummary = computeServiceSummary(vehicle, baseOdo, serviceLogs, nowMs)
+            val resolvedMileage = vehicle.manualMileageKmpl?.takeIf { it in 3.0..150.0 } ?: vehicle.fallbackMileageKmpl
             return VehicleAnalytics(
                 vehicle = vehicle,
                 currentOdometerKm = baseOdo,
                 lastFillOdometerKm = baseOdo,
-                averageMileageKmpl = vehicle.fallbackMileageKmpl,
+                averageMileageKmpl = resolvedMileage,
                 lastMileageKmpl = null,
                 bestMileageKmpl = null,
-                costPerKm = if (vehicle.fallbackMileageKmpl > 0) vehicle.defaultPricePerLiter / vehicle.fallbackMileageKmpl else 0.0,
+                costPerKm = if (resolvedMileage > 0) vehicle.defaultPricePerLiter / resolvedMileage else 0.0,
                 dailyKmUsed = resolvedDailyKm,
                 dailyKmFromGps = fromGps,
                 todayTrackedKm = todayTrackedKm,
@@ -430,7 +432,8 @@ object FuelCalculator {
         }
 
         val validMileages = enriched.mapNotNull { it.mileageKmpl }
-        val avgMileage = if (validMileages.isNotEmpty()) validMileages.average() else vehicle.fallbackMileageKmpl
+        val avgMileage = vehicle.manualMileageKmpl?.takeIf { it in 3.0..150.0 }
+            ?: if (validMileages.isNotEmpty()) validMileages.average() else vehicle.fallbackMileageKmpl
         val lastMileage = validMileages.lastOrNull()
         val bestMileage = validMileages.maxOrNull()
 

@@ -86,6 +86,7 @@ fun DashboardScreen(
     onAddFillUpClick: () -> Unit,
     onOpenServiceTab: () -> Unit,
     onUpdateOdometer: (Double) -> Unit,
+    onUpdateMileage: (Double?) -> Unit = {},
     onResetDemoData: () -> Unit,
     onTestWarning: () -> Unit,
     bottomPadding: PaddingValues
@@ -93,6 +94,12 @@ fun DashboardScreen(
     var showOdoDialog by remember { mutableStateOf(false) }
     var odoInput by remember(analytics.currentOdometerKm) {
         mutableStateOf(analytics.currentOdometerKm.roundToInt().toString())
+    }
+    var showMileageDialog by remember { mutableStateOf(false) }
+    var mileageInput by remember(analytics.averageMileageKmpl, showMileageDialog) {
+        val v = analytics.averageMileageKmpl
+        val text = if (v % 1.0 == 0.0) v.roundToInt().toString() else "%.1f".format(java.util.Locale.US, v)
+        mutableStateOf(text)
     }
 
     val statusColor = when (analytics.status) {
@@ -271,11 +278,13 @@ fun DashboardScreen(
                             .clickable { showOdoDialog = true }
                     )
                     StatTile(
-                        label = "AVG MILEAGE",
+                        label = if (analytics.vehicle.manualMileageKmpl != null) "MILEAGE · MANUAL" else "AVG MILEAGE",
                         value = "${"%.1f".format(analytics.averageMileageKmpl)}",
-                        unit = "km / L",
+                        unit = "km / L (tap to set)",
                         accent = FuelAmber,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { showMileageDialog = true }
                     )
                 }
                 Row(
@@ -483,6 +492,81 @@ fun DashboardScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showOdoDialog = false }) { Text("Cancel", color = TextSecondary) }
+            }
+        )
+    }
+
+    if (showMileageDialog) {
+        val parsedMileage = mileageInput.toDoubleOrNull()
+        val isValidMileage = parsedMileage != null && parsedMileage in 3.0..150.0
+        AlertDialog(
+            onDismissRequest = { showMileageDialog = false },
+            containerColor = AsphaltCardHigh,
+            title = {
+                Text(
+                    text = if (hinglish) "Mileage Set Karo (km/L)" else "Set Mileage (km/L)",
+                    color = TextPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (hinglish) {
+                            "1 liter mein aapki gaadi kitne km chalti hai (jaise 45). Remaining km aur petrol warning isi ke hisaab se niklenge."
+                        } else {
+                            "Enter your custom mileage (e.g., 45 km/L). Remaining range and refuel alerts will update immediately."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    OutlinedTextField(
+                        value = mileageInput,
+                        onValueChange = { raw ->
+                            val filtered = raw.filter { ch -> ch.isDigit() || ch == '.' }
+                            val firstDot = filtered.indexOf('.')
+                            mileageInput = if (firstDot >= 0) {
+                                filtered.substring(0, firstDot + 1) + filtered.substring(firstDot + 1).replace(".", "")
+                            } else {
+                                filtered
+                            }
+                        },
+                        singleLine = true,
+                        label = { Text("Mileage (km/L)") },
+                        placeholder = { Text("45") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = FuelAmber,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            cursorColor = FuelAmber
+                        )
+                    )
+                    if (analytics.vehicle.manualMileageKmpl != null) {
+                        TextButton(
+                            onClick = {
+                                onUpdateMileage(null)
+                                showMileageDialog = false
+                            }
+                        ) {
+                            Text(
+                                text = if (hinglish) "Auto Mileage (Fuel Logs se)" else "Reset to Auto (from Logs)",
+                                color = SafeEmerald
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        parsedMileage?.let { onUpdateMileage(it) }
+                        showMileageDialog = false
+                    },
+                    enabled = isValidMileage,
+                    colors = ButtonDefaults.buttonColors(containerColor = FuelAmber, contentColor = AsphaltBg)
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMileageDialog = false }) { Text("Cancel", color = TextSecondary) }
             }
         )
     }

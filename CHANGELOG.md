@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.9.0`** | 2 Jan 2027, 11:41 AM IST | `16` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.9.0.apk) |
 | **`v2.8.0`** | 2 Jan 2027, 9:35 AM IST | `15` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.8.0.apk) |
 | **`v2.7.2`** | 1 Jan 2027, 9:08 PM IST | `14` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.2.apk) |
 | **`v2.7.1`** | 31 Dec 2026, 6:11 PM IST | `13` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.1/FuelPulse-v2.7.1.apk) |
@@ -27,6 +28,14 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.9.0` — Tap-to-Set Mileage Directly on Home *(2 Jan 2027, 11:41 AM IST)*
+- **Tap `AVG MILEAGE` on Home to Set Custom `km/L`:** Tap the mileage card directly on the Dashboard to enter your exact mileage (e.g., **`45 km/L`**) — works immediately even when full-tank fuel logs already exist.
+- **Instant Recalculation Everywhere:** Setting manual mileage immediately updates **Remaining Range**, **Cost/km**, **Fuel Gauge**, **Refuel Warning**, and scheduled notifications. Displays `MILEAGE · MANUAL` so it's clear when custom mode is active.
+- **One-Tap Reset to Auto:** Tap **Auto Mileage (Fuel Logs se)** inside the dialog anytime to revert back to automatic full-to-full calculation from fuel logs.
+- **Safe Room Migration (`v2 → v3`):** Added nullable `manualMileageKmpl` column via `MIGRATION_2_3` so all existing vehicles, fuel logs, service logs, and trip logs stay untouched.
+- **Verification:** `FuelCalculatorTest` — **14/14 passed** (includes `analyze_usesManualMileageOverrideEvenWithFullTankLogs`).
+- **SHA-256:** `b41a3dbdfb1edba048df7053776a2195b1bf8360da21e5faaece39e9ea68f71d`
 
 ## `v2.8.0` — Instant Smart Motion + GPS Auto-Ride Trigger (No Meter Gate) *(2 Jan 2027, 9:35 AM IST)*
 - **Removed Meter/Displacement Wait Gate:** Removed the `10 m` / `25 m` anchor displacement delay that made Auto-Ride feel slow to turn on while riding.
