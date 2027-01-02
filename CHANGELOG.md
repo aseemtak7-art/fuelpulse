@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.10.0`** | 2 Jan 2027, 11:57 AM IST | `17` | `36` (Android 16) | 19.1 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.10.0.apk) |
 | **`v2.9.0`** | 2 Jan 2027, 11:41 AM IST | `16` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.9.0.apk) |
 | **`v2.8.0`** | 2 Jan 2027, 9:35 AM IST | `15` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.8.0.apk) |
 | **`v2.7.2`** | 1 Jan 2027, 9:08 PM IST | `14` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.2.apk) |
@@ -28,6 +29,14 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.10.0` — Monthly & Yearly Fuel Spend Sections *(2 Jan 2027, 11:57 AM IST)*
+- **New `Monthly` & `Yearly` Sections Inside Fuel Tab:** Added a clean 3-way switcher (`Logs` | **`Monthly`** | **`Yearly`**) inside the **Fuel** tab.
+  - **`Monthly`:** Shows each month's total petrol spend in Indian rupee format (e.g., **`January 2027` — `₹2,500`**), total liters, fill-up count, visual amber comparison bar, and an all-months hero summary card with monthly average.
+  - **`Yearly`:** Shows each year's total petrol spend (e.g., **`2027` — `₹X`**), total liters, fill-up count, active months, monthly average, visual emerald comparison bar, and an all-years hero summary card.
+- **One-Tap Shortcut from Home:** Tapping **`MONTHLY FUEL COST`** on the Home dashboard opens **`Fuel → Monthly`** directly.
+- **Verification:** `FuelCalculatorTest` — **15/15 passed** (includes `computeMonthlyAndYearlySpend_groupsCorrectlyAcrossMonthsAndYears`).
+- **SHA-256:** `3777faf5d8fda1f22a093cb211dd1edb040e8c78108337c7bdb62b463e4af278`
 
 ## `v2.9.0` — Tap-to-Set Mileage Directly on Home *(2 Jan 2027, 11:41 AM IST)*
 - **Tap `AVG MILEAGE` on Home to Set Custom `km/L`:** Tap the mileage card directly on the Dashboard to enter your exact mileage (e.g., **`45 km/L`**) — works immediately even when full-tank fuel logs already exist.

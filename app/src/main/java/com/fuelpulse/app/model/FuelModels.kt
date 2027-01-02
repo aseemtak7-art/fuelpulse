@@ -167,6 +167,23 @@ data class VehicleAnalytics(
     val serviceSummary: ServiceSummary
 )
 
+data class MonthlySpendSummary(
+    val year: Int,
+    val monthZeroBased: Int,
+    val label: String,
+    val totalCostInr: Double,
+    val totalLiters: Double,
+    val fillCount: Int
+)
+
+data class YearlySpendSummary(
+    val year: Int,
+    val totalCostInr: Double,
+    val totalLiters: Double,
+    val fillCount: Int,
+    val activeMonths: Int
+)
+
 object FuelCalculator {
 
     private const val DAY_MS = 86_400_000L
@@ -547,6 +564,57 @@ object FuelCalculator {
     fun formatShortDate(timestampMs: Long): String {
         val fmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
         return fmt.format(Date(timestampMs))
+    }
+
+    /** Group fuel logs by calendar month (newest first) for the Monthly spend section. */
+    fun computeMonthlySpend(entries: List<FillUpEntry>): List<MonthlySpendSummary> {
+        if (entries.isEmpty()) return emptyList()
+        val labelFmt = SimpleDateFormat("MMMM yyyy", Locale.ENGLISH)
+        val cal = Calendar.getInstance()
+        return entries
+            .groupBy { entry ->
+                cal.timeInMillis = entry.timestampMs
+                cal.get(Calendar.YEAR) to cal.get(Calendar.MONTH)
+            }
+            .map { (yearMonth, list) ->
+                val (year, month) = yearMonth
+                cal.set(year, month, 1, 12, 0, 0)
+                cal.set(Calendar.MILLISECOND, 0)
+                MonthlySpendSummary(
+                    year = year,
+                    monthZeroBased = month,
+                    label = labelFmt.format(Date(cal.timeInMillis)),
+                    totalCostInr = list.sumOf { it.totalCost },
+                    totalLiters = list.sumOf { it.liters },
+                    fillCount = list.size
+                )
+            }
+            .sortedWith(compareByDescending<MonthlySpendSummary> { it.year }.thenByDescending { it.monthZeroBased })
+    }
+
+    /** Group fuel logs by calendar year (newest first) for the Yearly spend section. */
+    fun computeYearlySpend(entries: List<FillUpEntry>): List<YearlySpendSummary> {
+        if (entries.isEmpty()) return emptyList()
+        val cal = Calendar.getInstance()
+        return entries
+            .groupBy { entry ->
+                cal.timeInMillis = entry.timestampMs
+                cal.get(Calendar.YEAR)
+            }
+            .map { (year, list) ->
+                val activeMonths = list.map { entry ->
+                    cal.timeInMillis = entry.timestampMs
+                    cal.get(Calendar.MONTH)
+                }.toSet().size
+                YearlySpendSummary(
+                    year = year,
+                    totalCostInr = list.sumOf { it.totalCost },
+                    totalLiters = list.sumOf { it.liters },
+                    fillCount = list.size,
+                    activeMonths = activeMonths
+                )
+            }
+            .sortedByDescending { it.year }
     }
 
     fun exportCsv(vehicle: Vehicle, rows: List<FillUpWithMileage>): String {

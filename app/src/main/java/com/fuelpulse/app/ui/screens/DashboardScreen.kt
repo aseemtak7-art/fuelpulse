@@ -87,6 +87,7 @@ fun DashboardScreen(
     onOpenServiceTab: () -> Unit,
     onUpdateOdometer: (Double) -> Unit,
     onUpdateMileage: (Double?) -> Unit = {},
+    onOpenMonthlySpend: () -> Unit = {},
     onResetDemoData: () -> Unit,
     onTestWarning: () -> Unit,
     bottomPadding: PaddingValues
@@ -294,9 +295,11 @@ fun DashboardScreen(
                     StatTile(
                         label = "MONTHLY FUEL COST",
                         value = "₹${analytics.totalSpentThisMonth.roundToInt()}",
-                        unit = "${"%.1f".format(analytics.totalLitersThisMonth)} L filled",
+                        unit = "${"%.1f".format(analytics.totalLitersThisMonth)} L (tap: Monthly)",
                         accent = SafeEmerald,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onOpenMonthlySpend() }
                     )
                     StatTile(
                         label = "NEXT REFUEL",

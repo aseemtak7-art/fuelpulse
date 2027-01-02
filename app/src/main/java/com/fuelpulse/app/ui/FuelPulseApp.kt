@@ -72,6 +72,8 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
     val liveRide by RideTrackerBus.state.collectAsStateWithLifecycle()
 
     var tab by remember { mutableStateOf(FuelTab.DASHBOARD) }
+    var historyInitialSection by remember { mutableStateOf(com.fuelpulse.app.ui.screens.FuelHistorySection.LOGS) }
+    var historySectionKey by remember { mutableStateOf(0) }
     var showFillSheet by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<FillUpEntry?>(null) }
     var showBgLocationDialog by remember { mutableStateOf(false) }
@@ -188,6 +190,11 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                         onOpenServiceTab = { tab = FuelTab.SERVICE },
                         onUpdateOdometer = vm::updateCurrentOdometer,
                         onUpdateMileage = vm::updateManualMileage,
+                        onOpenMonthlySpend = {
+                            historyInitialSection = com.fuelpulse.app.ui.screens.FuelHistorySection.MONTHLY
+                            historySectionKey++
+                            tab = FuelTab.FUEL_LOG
+                        },
                         onResetDemoData = vm::resetDemoData,
                         onTestWarning = triggerTestNotification,
                         bottomPadding = bottomPad
@@ -198,6 +205,8 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     vehicleName = state.analytics.vehicle.name,
                     items = state.analytics.historyWithMileage,
                     hinglish = state.hinglish,
+                    initialSection = historyInitialSection,
+                    sectionTriggerKey = historySectionKey,
                     onEditEntry = { entry ->
                         editingEntry = entry
                         showFillSheet = true

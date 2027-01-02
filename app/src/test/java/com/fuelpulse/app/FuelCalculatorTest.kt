@@ -354,4 +354,44 @@ class FuelCalculatorTest {
         assertEquals(3_000.0, reset.kmRemaining, 0.1)
         assertEquals(0.0f, reset.kmProgress, 0.001f)
     }
+
+    @Test
+    fun computeMonthlyAndYearlySpend_groupsCorrectlyAcrossMonthsAndYears() {
+        fun dateMs(year: Int, monthZeroBased: Int, day: Int): Long {
+            val cal = java.util.Calendar.getInstance().apply {
+                set(year, monthZeroBased, day, 12, 0, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            return cal.timeInMillis
+        }
+
+        val entries = listOf(
+            FillUpEntry("1", "sc1", dateMs(2027, java.util.Calendar.JANUARY, 5), 1000.0, 15.0, 100.0, false),   // ₹1,500
+            FillUpEntry("2", "sc1", dateMs(2027, java.util.Calendar.JANUARY, 20), 1400.0, 10.0, 100.0, true),   // ₹1,000 -> Jan 2027 = ₹2,500
+            FillUpEntry("3", "sc1", dateMs(2027, java.util.Calendar.FEBRUARY, 10), 1800.0, 12.0, 100.0, true),  // Feb 2027 = ₹1,200
+            FillUpEntry("4", "sc1", dateMs(2026, java.util.Calendar.DECEMBER, 28), 800.0, 8.0, 100.0, true)     // Dec 2026 = ₹800
+        )
+
+        val monthly = FuelCalculator.computeMonthlySpend(entries)
+        assertEquals(3, monthly.size)
+        assertEquals("February 2027", monthly[0].label)
+        assertEquals(1200.0, monthly[0].totalCostInr, 0.01)
+        assertEquals("January 2027", monthly[1].label)
+        assertEquals(2500.0, monthly[1].totalCostInr, 0.01)
+        assertEquals(25.0, monthly[1].totalLiters, 0.01)
+        assertEquals(2, monthly[1].fillCount)
+        assertEquals("December 2026", monthly[2].label)
+        assertEquals(800.0, monthly[2].totalCostInr, 0.01)
+
+        val yearly = FuelCalculator.computeYearlySpend(entries)
+        assertEquals(2, yearly.size)
+        assertEquals(2027, yearly[0].year)
+        assertEquals(3700.0, yearly[0].totalCostInr, 0.01)
+        assertEquals(37.0, yearly[0].totalLiters, 0.01)
+        assertEquals(3, yearly[0].fillCount)
+        assertEquals(2, yearly[0].activeMonths)
+        assertEquals(2026, yearly[1].year)
+        assertEquals(800.0, yearly[1].totalCostInr, 0.01)
+        assertEquals(1, yearly[1].activeMonths)
+    }
 }
