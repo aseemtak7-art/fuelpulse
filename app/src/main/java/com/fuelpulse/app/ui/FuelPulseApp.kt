@@ -9,15 +9,26 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material3.AlertDialog
@@ -25,9 +36,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,8 +45,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,8 +61,10 @@ import com.fuelpulse.app.ui.screens.AddFillUpSheet
 import com.fuelpulse.app.ui.screens.DashboardScreen
 import com.fuelpulse.app.ui.screens.GarageScreen
 import com.fuelpulse.app.ui.screens.HistoryScreen
+import com.fuelpulse.app.ui.screens.MonthlySpendScreen
 import com.fuelpulse.app.ui.screens.RideTrackerScreen
 import com.fuelpulse.app.ui.screens.ServiceScreen
+import com.fuelpulse.app.ui.screens.YearlySpendScreen
 import com.fuelpulse.app.ui.theme.AsphaltBg
 import com.fuelpulse.app.ui.theme.AsphaltCardHigh
 import com.fuelpulse.app.ui.theme.AsphaltSurface
@@ -60,6 +75,8 @@ import com.fuelpulse.app.ui.theme.TextSecondary
 private enum class FuelTab(val label: String) {
     DASHBOARD("Home"),
     FUEL_LOG("Fuel"),
+    MONTHLY("Monthly"),
+    YEARLY("Yearly"),
     SERVICE("Service"),
     RIDE("Ride"),
     GARAGE("Garage")
@@ -72,8 +89,6 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
     val liveRide by RideTrackerBus.state.collectAsStateWithLifecycle()
 
     var tab by remember { mutableStateOf(FuelTab.DASHBOARD) }
-    var historyInitialSection by remember { mutableStateOf(com.fuelpulse.app.ui.screens.FuelHistorySection.LOGS) }
-    var historySectionKey by remember { mutableStateOf(0) }
     var showFillSheet by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<FillUpEntry?>(null) }
     var showBgLocationDialog by remember { mutableStateOf(false) }
@@ -190,11 +205,6 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                         onOpenServiceTab = { tab = FuelTab.SERVICE },
                         onUpdateOdometer = vm::updateCurrentOdometer,
                         onUpdateMileage = vm::updateManualMileage,
-                        onOpenMonthlySpend = {
-                            historyInitialSection = com.fuelpulse.app.ui.screens.FuelHistorySection.MONTHLY
-                            historySectionKey++
-                            tab = FuelTab.FUEL_LOG
-                        },
                         onResetDemoData = vm::resetDemoData,
                         onTestWarning = triggerTestNotification,
                         bottomPadding = bottomPad
@@ -205,8 +215,6 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     vehicleName = state.analytics.vehicle.name,
                     items = state.analytics.historyWithMileage,
                     hinglish = state.hinglish,
-                    initialSection = historyInitialSection,
-                    sectionTriggerKey = historySectionKey,
                     onEditEntry = { entry ->
                         editingEntry = entry
                         showFillSheet = true
@@ -214,6 +222,20 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     onDeleteEntry = vm::deleteEntry,
                     onExportCsv = exportCsv,
                     onClearAll = vm::clearHistoryForActiveVehicle,
+                    bottomPadding = bottomPad
+                )
+
+                FuelTab.MONTHLY -> MonthlySpendScreen(
+                    vehicleName = state.analytics.vehicle.name,
+                    items = state.analytics.historyWithMileage,
+                    hinglish = state.hinglish,
+                    bottomPadding = bottomPad
+                )
+
+                FuelTab.YEARLY -> YearlySpendScreen(
+                    vehicleName = state.analytics.vehicle.name,
+                    items = state.analytics.historyWithMileage,
+                    hinglish = state.hinglish,
                     bottomPadding = bottomPad
                 )
 
@@ -276,54 +298,75 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
             }
         }
 
-        NavigationBar(
-            containerColor = AsphaltSurface,
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(AsphaltSurface)
                 .navigationBarsPadding()
         ) {
-            val navColors = NavigationBarItemDefaults.colors(
-                selectedIconColor = FuelAmber,
-                selectedTextColor = FuelAmber,
-                indicatorColor = FuelAmber.copy(alpha = 0.14f),
-                unselectedIconColor = TextSecondary,
-                unselectedTextColor = TextSecondary
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.08f))
             )
-            NavigationBarItem(
-                selected = tab == FuelTab.DASHBOARD,
-                onClick = { tab = FuelTab.DASHBOARD },
-                icon = { Icon(Icons.Rounded.Dashboard, contentDescription = "Home") },
-                label = { Text(FuelTab.DASHBOARD.label) },
-                colors = navColors
-            )
-            NavigationBarItem(
-                selected = tab == FuelTab.FUEL_LOG,
-                onClick = { tab = FuelTab.FUEL_LOG },
-                icon = { Icon(Icons.Rounded.LocalGasStation, contentDescription = "Fuel") },
-                label = { Text(FuelTab.FUEL_LOG.label) },
-                colors = navColors
-            )
-            NavigationBarItem(
-                selected = tab == FuelTab.SERVICE,
-                onClick = { tab = FuelTab.SERVICE },
-                icon = { Icon(Icons.Rounded.Build, contentDescription = "Service") },
-                label = { Text(FuelTab.SERVICE.label) },
-                colors = navColors
-            )
-            NavigationBarItem(
-                selected = tab == FuelTab.RIDE,
-                onClick = { tab = FuelTab.RIDE },
-                icon = { Icon(Icons.Rounded.GpsFixed, contentDescription = "Ride") },
-                label = { Text(FuelTab.RIDE.label) },
-                colors = navColors
-            )
-            NavigationBarItem(
-                selected = tab == FuelTab.GARAGE,
-                onClick = { tab = FuelTab.GARAGE },
-                icon = { Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = "Garage") },
-                label = { Text(FuelTab.GARAGE.label) },
-                colors = navColors
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CompactNavItem(
+                    label = FuelTab.DASHBOARD.label,
+                    icon = Icons.Rounded.Dashboard,
+                    selected = tab == FuelTab.DASHBOARD,
+                    onClick = { tab = FuelTab.DASHBOARD },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.FUEL_LOG.label,
+                    icon = Icons.Rounded.LocalGasStation,
+                    selected = tab == FuelTab.FUEL_LOG,
+                    onClick = { tab = FuelTab.FUEL_LOG },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.MONTHLY.label,
+                    icon = Icons.Rounded.CalendarMonth,
+                    selected = tab == FuelTab.MONTHLY,
+                    onClick = { tab = FuelTab.MONTHLY },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.YEARLY.label,
+                    icon = Icons.Rounded.DateRange,
+                    selected = tab == FuelTab.YEARLY,
+                    onClick = { tab = FuelTab.YEARLY },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.SERVICE.label,
+                    icon = Icons.Rounded.Build,
+                    selected = tab == FuelTab.SERVICE,
+                    onClick = { tab = FuelTab.SERVICE },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.RIDE.label,
+                    icon = Icons.Rounded.GpsFixed,
+                    selected = tab == FuelTab.RIDE,
+                    onClick = { tab = FuelTab.RIDE },
+                    modifier = Modifier.weight(1f)
+                )
+                CompactNavItem(
+                    label = FuelTab.GARAGE.label,
+                    icon = Icons.AutoMirrored.Rounded.DirectionsBike,
+                    selected = tab == FuelTab.GARAGE,
+                    onClick = { tab = FuelTab.GARAGE },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         if (showFillSheet) {
@@ -387,5 +430,48 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun CompactNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) FuelAmber.copy(alpha = 0.16f) else Color.Transparent)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) FuelAmber else TextSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            lineHeight = 11.sp,
+            letterSpacing = 0.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) FuelAmber else TextSecondary,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

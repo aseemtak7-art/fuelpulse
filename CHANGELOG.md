@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.11.0`** | 2 Jan 2027, 12:06 PM IST | `18` | `36` (Android 16) | 19.1 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.11.0.apk) |
 | **`v2.10.0`** | 2 Jan 2027, 11:57 AM IST | `17` | `36` (Android 16) | 19.1 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.10.0.apk) |
 | **`v2.9.0`** | 2 Jan 2027, 11:41 AM IST | `16` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.9.0.apk) |
 | **`v2.8.0`** | 2 Jan 2027, 9:35 AM IST | `15` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.8.0.apk) |
@@ -29,6 +30,15 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.11.0` — Dedicated `Monthly` & `Yearly` Bottom Navigation Tabs *(2 Jan 2027, 12:06 PM IST)*
+- **Dedicated Bottom Bar Tabs:** Moved **`Monthly`** and **`Yearly`** directly into the bottom navigation bar (`Home` · `Fuel` · **`Monthly`** · **`Yearly`** · `Service` · `Ride` · `Garage`) with a sleek compact single-line layout designed to fit cleanly on `360 dp+` phones.
+- **Dedicated Screens (`SpendScreen.kt`):**
+  - **`Monthly`:** Shows every month's total petrol spend (e.g., `January 2027 — ₹2,500`), liters, fill-up count, visual amber bar, and all-months hero summary card.
+  - **`Yearly`:** Shows every year's total petrol spend (e.g., `2027 — ₹X`), liters, entries count, active months, monthly average, visual emerald bar, and all-years hero summary card.
+- **Cleaned Up Previous Layout:** Removed the tap shortcut from Home's `MONTHLY FUEL COST` tile and removed the inner `Logs | Monthly | Yearly` switcher from `Fuel` (`HistoryScreen`).
+- **Verification:** `FuelCalculatorTest` — **15/15 passed**.
+- **SHA-256:** `86990de5ddaa5ee95e21f182f530be2ea95c8d7b32486ca489514025bb29a9d4`
 
 ## `v2.10.0` — Monthly & Yearly Fuel Spend Sections *(2 Jan 2027, 11:57 AM IST)*
 - **New `Monthly` & `Yearly` Sections Inside Fuel Tab:** Added a clean 3-way switcher (`Logs` | **`Monthly`** | **`Yearly`**) inside the **Fuel** tab.
