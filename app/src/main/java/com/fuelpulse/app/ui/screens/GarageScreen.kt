@@ -28,10 +28,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -66,6 +68,7 @@ import com.fuelpulse.app.ui.theme.SafeEmerald
 import com.fuelpulse.app.ui.theme.TextMuted
 import com.fuelpulse.app.ui.theme.TextPrimary
 import com.fuelpulse.app.ui.theme.TextSecondary
+import com.fuelpulse.app.update.UpdateUiState
 import kotlin.math.roundToInt
 
 @Composable
@@ -75,6 +78,8 @@ fun GarageScreen(
     remindersEnabled: Boolean,
     hinglish: Boolean,
     hasSampleData: Boolean,
+    currentVersion: String,
+    updateState: UpdateUiState,
     onSelectVehicle: (String) -> Unit,
     onAddVehicle: (String, VehicleType, Double, Double, Double, Double, Double, Int, Double) -> Unit,
     onUpdateVehicle: (String, String, VehicleType, Double, Double, Double, Double, Double, Int, Double) -> Unit,
@@ -83,6 +88,8 @@ fun GarageScreen(
     onToggleHinglish: (Boolean) -> Unit,
     onResetDemoData: () -> Unit,
     onTestWarning: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     bottomPadding: PaddingValues
 ) {
     var editingVehicle by remember { mutableStateOf<Vehicle?>(null) }
@@ -256,6 +263,106 @@ fun GarageScreen(
                         Box(modifier = Modifier.size(8.dp))
                         Text(if (hinglish) "Sample Logs Hatao (Start Fresh)" else "Clear Sample Logs", color = ReserveRed)
                     }
+                }
+            }
+        }
+
+        // In-App Update Card
+        item {
+            val hasUpdate = updateState is UpdateUiState.Available ||
+                updateState is UpdateUiState.ReadyToInstall ||
+                updateState is UpdateUiState.Downloading ||
+                updateState is UpdateUiState.Verifying
+            val statusText = when (updateState) {
+                UpdateUiState.Idle -> if (hinglish) "Naye updates app ke andar hi aa jayenge" else "New updates appear right inside this app"
+                UpdateUiState.Checking -> if (hinglish) "Update check ho raha hai..." else "Checking for updates..."
+                is UpdateUiState.UpToDate -> if (hinglish) "Aap latest version par hain!" else "You are on the latest version"
+                is UpdateUiState.Available -> if (hinglish) "Naya version v${updateState.info.versionName} available hai!" else "New version v${updateState.info.versionName} is available"
+                is UpdateUiState.Downloading -> if (hinglish) "v${updateState.info.versionName} download ho raha hai..." else "Downloading v${updateState.info.versionName}..."
+                is UpdateUiState.Verifying -> if (hinglish) "APK verify ho raha hai..." else "Verifying downloaded APK..."
+                is UpdateUiState.ReadyToInstall -> if (hinglish) "v${updateState.info.versionName} install ke liye ready hai!" else "v${updateState.info.versionName} is ready to install"
+                is UpdateUiState.Error -> updateState.message
+            }
+            val statusColor = when (updateState) {
+                is UpdateUiState.Available, is UpdateUiState.Downloading -> FuelAmber
+                is UpdateUiState.ReadyToInstall, is UpdateUiState.UpToDate -> SafeEmerald
+                is UpdateUiState.Error -> ReserveRed
+                else -> TextSecondary
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (hasUpdate) FuelAmber.copy(alpha = 0.12f) else AsphaltCard)
+                    .border(
+                        1.dp,
+                        if (hasUpdate) FuelAmber.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.06f),
+                        RoundedCornerShape(20.dp)
+                    )
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = FuelAmber,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column {
+                            Text(
+                                text = if (hinglish) "App Update" else "App Updates",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "FuelPulse v$currentVersion · by Aseem Tak",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                        }
+                    }
+                    if (updateState is UpdateUiState.Checking) {
+                        CircularProgressIndicator(
+                            color = FuelAmber,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = statusColor
+                )
+                Button(
+                    onClick = { if (hasUpdate) onOpenUpdateDialog() else onCheckForUpdates() },
+                    enabled = updateState !is UpdateUiState.Checking,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasUpdate) FuelAmber else AsphaltCardHigh,
+                        contentColor = if (hasUpdate) AsphaltBg else FuelAmber
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when (updateState) {
+                            is UpdateUiState.ReadyToInstall -> if (hinglish) "Install Now" else "Install Update"
+                            is UpdateUiState.Available -> if (hinglish) "Update Now (v${updateState.info.versionName})" else "Update to v${updateState.info.versionName}"
+                            is UpdateUiState.Downloading -> if (hinglish) "Download Dekho" else "View Progress"
+                            UpdateUiState.Checking -> if (hinglish) "Check Ho Raha Hai..." else "Checking..."
+                            else -> if (hinglish) "Check for Updates" else "Check for Updates"
+                        }
+                    )
                 }
             }
         }

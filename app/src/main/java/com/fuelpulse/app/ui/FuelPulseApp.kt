@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fuelpulse.app.model.FillUpEntry
 import com.fuelpulse.app.tracking.RideTrackerBus
+import com.fuelpulse.app.ui.components.InAppUpdateDialog
 import com.fuelpulse.app.ui.screens.AddFillUpSheet
 import com.fuelpulse.app.ui.screens.DashboardScreen
 import com.fuelpulse.app.ui.screens.GarageScreen
@@ -71,6 +76,7 @@ import com.fuelpulse.app.ui.theme.AsphaltSurface
 import com.fuelpulse.app.ui.theme.FuelAmber
 import com.fuelpulse.app.ui.theme.TextPrimary
 import com.fuelpulse.app.ui.theme.TextSecondary
+import com.fuelpulse.app.update.UpdateUiState
 
 private enum class FuelTab(val label: String) {
     DASHBOARD("Home"),
@@ -85,14 +91,28 @@ private enum class FuelTab(val label: String) {
 @Composable
 fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by vm.uiState.collectAsStateWithLifecycle()
     val liveRide by RideTrackerBus.state.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    val showUpdateDialog by vm.showUpdateDialog.collectAsStateWithLifecycle()
 
     var tab by remember { mutableStateOf(FuelTab.DASHBOARD) }
     var showFillSheet by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<FillUpEntry?>(null) }
     var showBgLocationDialog by remember { mutableStateOf(false) }
     var pendingManualStart by remember { mutableStateOf(false) }
+    var canInstallPackages by remember { mutableStateOf(vm.canInstallPackages()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canInstallPackages = vm.canInstallPackages()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -283,6 +303,8 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     remindersEnabled = state.remindersEnabled,
                     hinglish = state.hinglish,
                     hasSampleData = state.hasSampleData,
+                    currentVersion = vm.currentVersionName,
+                    updateState = updateState,
                     onSelectVehicle = vm::selectVehicle,
                     onAddVehicle = { name, type, tank, warnKm, daily, price, sk, sm, avgKmpl ->
                         vm.addVehicle(name, type, tank, warnKm, daily, price, sk, sm, avgKmpl)
@@ -293,10 +315,17 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     onToggleHinglish = vm::setHinglish,
                     onResetDemoData = vm::resetDemoData,
                     onTestWarning = triggerTestNotification,
+                    onCheckForUpdates = vm::checkForUpdatesManual,
+                    onOpenUpdateDialog = vm::openUpdateDialog,
                     bottomPadding = bottomPad
                 )
             }
         }
+
+        val hasUpdateBadge = updateState is UpdateUiState.Available ||
+            updateState is UpdateUiState.ReadyToInstall ||
+            updateState is UpdateUiState.Downloading ||
+            updateState is UpdateUiState.Verifying
 
         Column(
             modifier = Modifier
@@ -364,6 +393,7 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                     icon = Icons.AutoMirrored.Rounded.DirectionsBike,
                     selected = tab == FuelTab.GARAGE,
                     onClick = { tab = FuelTab.GARAGE },
+                    showBadge = hasUpdateBadge,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -430,6 +460,20 @@ fun FuelPulseApp(vm: FuelViewModel = viewModel()) {
                 }
             )
         }
+        if (showUpdateDialog) {
+            InAppUpdateDialog(
+                state = updateState,
+                currentVersion = vm.currentVersionName,
+                canInstallPackages = canInstallPackages,
+                hinglish = state.hinglish,
+                onStartDownload = vm::startUpdateDownload,
+                onCancelDownload = vm::cancelUpdateDownload,
+                onInstallApk = { apkFile -> vm.launchUpdateInstaller(context, apkFile) },
+                onOpenInstallPermission = { vm.openUnknownSourcesSettings(context) },
+                onRetryCheck = vm::checkForUpdatesManual,
+                onDismiss = vm::dismissUpdateDialog
+            )
+        }
     }
 }
 
@@ -439,7 +483,8 @@ private fun CompactNavItem(
     icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBadge: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -462,6 +507,15 @@ private fun CompactNavItem(
                 tint = if (selected) FuelAmber else TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
+            if (showBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(FuelAmber)
+                )
+            }
         }
         Text(
             text = label,

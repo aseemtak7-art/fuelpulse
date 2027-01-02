@@ -1,0 +1,10 @@
+{
+  "versionName": "2.12.0",
+  "versionCode": 19,
+  "tagName": "v2.12.0",
+  "title": "FuelPulse v2.12.0 — In-App Auto Update",
+  "releaseNotes": "Updates now appear, download, verify, and install directly inside FuelPulse — no need to visit GitHub or the website again.",
+  "apkUrl": "https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.12.0.apk",
+  "sha256": "9caa40966ad78f647e25765d4b334e7017eadd0fc130d50d49b748e13321b3f5",
+  "fileSizeBytes": 20130736
+}

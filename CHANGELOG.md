@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.12.0`** | 2 Jan 2027, 10:34 PM IST | `19` | `36` (Android 16) | 19.2 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.12.0.apk) |
 | **`v2.11.0`** | 2 Jan 2027, 12:06 PM IST | `18` | `36` (Android 16) | 19.1 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.11.0.apk) |
 | **`v2.10.0`** | 2 Jan 2027, 11:57 AM IST | `17` | `36` (Android 16) | 19.1 MiB (20.1 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.10.0.apk) |
 | **`v2.9.0`** | 2 Jan 2027, 11:41 AM IST | `16` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.9.0.apk) |
@@ -30,6 +31,15 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.12.0` — In-App Self-Updater *(2 Jan 2027, 10:34 PM IST)*
+- **Update Directly Inside FuelPulse:** Automatically checks for newer releases once every 6 hours on app open (completely silent when offline) using GitHub Releases API (`releases/latest`) with a fallback to `docs/update.json` on raw GitHub.
+- **In-App Download & Verification:** Downloads the new APK over HTTPS with a live progress bar, cancel button, and SHA-256 checksum verification (`UpdateModels.kt` & `AppUpdateManager.kt`).
+- **One-Tap Install Prompt:** Uses `FileProvider` + Android Package Installer (`REQUEST_INSTALL_PACKAGES`) so all vehicles, fuel logs, service records, and rides stay 100% safe during updates. Handles Android 8+ "Install unknown apps" permission redirect smoothly.
+- **App Update Card in Garage:** Shows current version, update status, and a manual **Check for Updates** / **Update Now** / **Install Now** button, plus a subtle amber dot badge on the **Garage** tab when an update is available.
+- **Offline-First & Privacy:** Internet permission is used *only* for checking/downloading app updates — all user data stays 100% local on the phone.
+- **Verification:** `FuelCalculatorTest` (15/15) + `UpdateHelperTest` (7/7) — **22/22 passed**.
+- **SHA-256:** `9caa40966ad78f647e25765d4b334e7017eadd0fc130d50d49b748e13321b3f5`
 
 ## `v2.11.0` — Dedicated `Monthly` & `Yearly` Bottom Navigation Tabs *(2 Jan 2027, 12:06 PM IST)*
 - **Dedicated Bottom Bar Tabs:** Moved **`Monthly`** and **`Yearly`** directly into the bottom navigation bar (`Home` · `Fuel` · **`Monthly`** · **`Yearly`** · `Service` · `Ride` · `Garage`) with a sleek compact single-line layout designed to fit cleanly on `360 dp+` phones.

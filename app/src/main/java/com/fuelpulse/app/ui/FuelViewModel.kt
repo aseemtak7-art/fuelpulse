@@ -1,6 +1,7 @@
 package com.fuelpulse.app.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.fuelpulse.app.data.FuelRepository
@@ -14,6 +15,9 @@ import com.fuelpulse.app.model.VehiclePresets
 import com.fuelpulse.app.model.VehicleType
 import com.fuelpulse.app.notifications.RefuelReminderScheduler
 import com.fuelpulse.app.tracking.AutoRideTrackerService
+import com.fuelpulse.app.update.AppUpdateInfo
+import com.fuelpulse.app.update.AppUpdateManager
+import com.fuelpulse.app.update.UpdateUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.math.roundToInt
 
 data class FuelUiState(
@@ -55,6 +60,11 @@ private fun placeholderAnalytics(): VehicleAnalytics {
 
 class FuelViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = FuelRepository(application)
+    private val updater = AppUpdateManager(application, viewModelScope)
+
+    val currentVersionName: String get() = updater.currentVersionName
+    val updateState: StateFlow<UpdateUiState> = updater.state
+    val showUpdateDialog: StateFlow<Boolean> = updater.showDialog
 
     private val activeVehicleIdFlow = MutableStateFlow(repo.loadActiveVehicleId().orEmpty())
     private val remindersFlow = MutableStateFlow(repo.isRemindersEnabled())
@@ -137,7 +147,20 @@ class FuelViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             repo.ensureSeeded()
         }
+        updater.maybeAutoCheck()
     }
+
+    fun checkForUpdatesManual() {
+        updater.checkForUpdates(manual = true, hinglish = uiState.value.hinglish)
+    }
+
+    fun openUpdateDialog() = updater.openUpdateDialog()
+    fun dismissUpdateDialog() = updater.dismissDialog()
+    fun startUpdateDownload(info: AppUpdateInfo) = updater.startDownload(info, uiState.value.hinglish)
+    fun cancelUpdateDownload() = updater.cancelDownload()
+    fun canInstallPackages(): Boolean = updater.canRequestPackageInstalls()
+    fun openUnknownSourcesSettings(hostContext: Context) = updater.openUnknownSourcesSettings(hostContext)
+    fun launchUpdateInstaller(hostContext: Context, apkFile: File): Boolean = updater.launchInstaller(hostContext, apkFile)
 
     fun selectVehicle(id: String) {
         activeVehicleIdFlow.value = id
