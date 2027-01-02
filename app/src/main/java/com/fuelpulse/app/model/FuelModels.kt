@@ -171,17 +171,19 @@ object FuelCalculator {
     private const val DAY_MS = 86_400_000L
 
     const val RIDE_START_SPEED_KMH = 5.0
+    const val RIDE_FAST_START_SPEED_KMH = 12.0
+    const val RIDE_INSTANT_START_SPEED_KMH = 15.0
     const val RIDE_STOP_SPEED_KMH = 3.0
     const val MAX_PLAUSIBLE_SPEED_KMH = 190.0
-    const val MAX_GPS_ACCURACY_METERS = 25.0
-    const val AUTO_START_MAX_ACCURACY_METERS = 20.0
-    const val AUTO_START_MAX_SPEED_ACCURACY_MPS = 1.5
-    const val AUTO_START_MIN_SAMPLES = 3
-    const val AUTO_START_MIN_DURATION_MS = 4_000L
-    const val AUTO_START_MIN_DISPLACEMENT_METERS = 10.0
+    const val MAX_GPS_ACCURACY_METERS = 30.0
+    const val AUTO_START_MAX_ACCURACY_METERS = 35.0
+    const val AUTO_START_MAX_SPEED_ACCURACY_MPS = 4.0
+    const val FALLBACK_MAX_ACCURACY_METERS = 25.0
+    const val AUTO_START_MIN_SAMPLES = 2
     const val STATIONARY_SPEED_DEADBAND_KMH = 1.8
     const val MIN_STEP_DISTANCE_METERS = 4.0
     const val ODOMETER_FLUSH_STEP_METERS = 50.0
+    const val MOTION_WINDOW_MS = 6_000L
 
     /** Compute how many km need to be flushed to the persisted odometer without double-counting. */
     fun computeOdometerFlushDeltaKm(totalTripMeters: Double, alreadyFlushedMeters: Double): Double {
@@ -209,14 +211,14 @@ object FuelCalculator {
     ): Double {
         val rawSpeedKmh = if (hasDopplerSpeed) {
             val chipKmh = (dopplerSpeedMps.coerceAtLeast(0f) * 3.6)
-            if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS && chipKmh < 12.0) {
+            if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS && chipKmh < RIDE_FAST_START_SPEED_KMH) {
                 0.0
             } else {
                 chipKmh
             }
         } else {
-            val minReliableStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.75)
-            if (dtSec >= 1.0 && accuracyMeters <= AUTO_START_MAX_ACCURACY_METERS && stepMeters >= minReliableStep) {
+            val minReliableStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.65)
+            if (dtSec >= 0.8 && accuracyMeters <= FALLBACK_MAX_ACCURACY_METERS && stepMeters >= minReliableStep) {
                 (stepMeters / dtSec) * 3.6
             } else {
                 0.0
@@ -231,8 +233,11 @@ object FuelCalculator {
     }
 
     /**
-     * Require real GPS provider, tight accuracy, sustained >=5 km/h speed, and genuine straight-line displacement
-     * away from an anchor point before auto-starting a trip (prevents false trips while sitting still).
+     * Fast, no-meter-gate auto-ride detector:
+     * - Vehicle speed >= 15 km/h (real GPS Doppler): instant start on the very first valid fix.
+     * - Vehicle speed >= 12 km/h: starts after 2 consecutive valid fixes (~2 sec).
+     * - Slow riding >= 5 km/h: starts after 2 consecutive valid fixes when phone motion/vibration is active
+     *   (or when no motion sensor exists). Blocks fake slow GPS drift while sitting completely still.
      */
     fun shouldConfirmAutoRideStart(
         isGpsProvider: Boolean,
@@ -241,17 +246,24 @@ object FuelCalculator {
         hasSpeedAccuracy: Boolean,
         speedAccuracyMps: Float,
         consecutiveSamples: Int,
-        elapsedSinceAnchorMs: Long,
-        netDisplacementMeters: Double
+        motionSensorAvailable: Boolean,
+        motionDetectedRecently: Boolean
     ): Boolean {
         if (!isGpsProvider) return false
         if (accuracyMeters > AUTO_START_MAX_ACCURACY_METERS) return false
         if (speedKmh < RIDE_START_SPEED_KMH) return false
-        if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS) return false
+        if (hasSpeedAccuracy && speedAccuracyMps > AUTO_START_MAX_SPEED_ACCURACY_MPS && speedKmh < RIDE_FAST_START_SPEED_KMH) {
+            return false
+        }
+        // Instant start when already moving at clear vehicle speed (>= 15 km/h)
+        if (speedKmh >= RIDE_INSTANT_START_SPEED_KMH && consecutiveSamples >= 1) {
+            return true
+        }
         if (consecutiveSamples < AUTO_START_MIN_SAMPLES) return false
-        if (elapsedSinceAnchorMs < AUTO_START_MIN_DURATION_MS) return false
-        val requiredDisplacement = maxOf(AUTO_START_MIN_DISPLACEMENT_METERS, accuracyMeters.toDouble() * 0.75)
-        return netDisplacementMeters >= requiredDisplacement
+        // Fast vehicle speed (>= 12 km/h) starts even if phone is in a damped holder
+        if (speedKmh >= RIDE_FAST_START_SPEED_KMH) return true
+        // Low speed (5–11.9 km/h): require phone movement/vibration when sensor is available to avoid sitting-still drift
+        return !motionSensorAvailable || motionDetectedRecently
     }
 
     /** Reject noisy indoor GPS jumps inside the accuracy circle and impossible speed spikes. */
@@ -261,7 +273,7 @@ object FuelCalculator {
         computedSpeedKmh: Double
     ): Boolean {
         if (accuracyMeters > MAX_GPS_ACCURACY_METERS) return false
-        val minStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.6)
+        val minStep = maxOf(MIN_STEP_DISTANCE_METERS, accuracyMeters.toDouble() * 0.5)
         if (stepDistanceMeters < minStep) return false
         if (computedSpeedKmh > MAX_PLAUSIBLE_SPEED_KMH) return false
         return true

@@ -11,6 +11,7 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 
 | Version | Date & Time (IST) | `versionCode` | Target SDK | APK Size | Download |
 | --- | --- | --- | --- | --- | --- |
+| **`v2.8.0`** | 2 Jan 2027, 9:35 AM IST | `15` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.8.0.apk) |
 | **`v2.7.2`** | 1 Jan 2027, 9:08 PM IST | `14` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://raw.githubusercontent.com/aseemtak7-art/fuelpulse/apks/FuelPulse-v2.7.2.apk) |
 | **`v2.7.1`** | 31 Dec 2026, 6:11 PM IST | `13` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.1/FuelPulse-v2.7.1.apk) |
 | **`v2.7.0`** | 31 Dec 2026, 5:48 PM IST | `12` | `36` (Android 16) | 19.1 MiB (20.0 MB) | [Download APK](https://github.com/aseemtak7-art/fuelpulse/releases/download/v2.7.0/FuelPulse-v2.7.0.apk) |
@@ -26,6 +27,17 @@ Timestamps are recorded in **IST (UTC+5:30)**.
 | **`v1.0.0`** | 30 Dec 2026, 8:11 PM IST | — | — | — | Initial preview only (no APK binary) |
 
 ---
+
+## `v2.8.0` — Instant Smart Motion + GPS Auto-Ride Trigger (No Meter Gate) *(2 Jan 2027, 9:35 AM IST)*
+- **Removed Meter/Displacement Wait Gate:** Removed the `10 m` / `25 m` anchor displacement delay that made Auto-Ride feel slow to turn on while riding.
+- **Built-In Phone Motion Sensor Fusion:** Added `SensorEventListener` using `TYPE_LINEAR_ACCELERATION` (with `TYPE_ACCELEROMETER` fallback) to distinguish real vehicle movement/vibration from sitting completely still — zero extra permissions, 100% offline, auto-unregisters when tracking stops.
+- **Dual-Tier Instant Trigger:**
+  - **≥ 15 km/h (real GPS Doppler):** Instant Ride ON on the **1st valid fix** (~1 s).
+  - **≥ 12 km/h:** Fast start after **2 consecutive fixes** (~2 s).
+  - **≥ 5 km/h (slow ride):** Starts after **2 consecutive fixes** when phone motion/vibration is active (or if device lacks a motion sensor). Still blocks stationary Doppler `0 km/h` drift and Wi-Fi/Network jumps.
+- **Faster 1 s / 0 m GPS Polling + Relaxed Real-World Accuracy:** Switched `GPS_PROVIDER` polling from `2s / 3m` to **`1s / 0m`** (seeding fresh cached fixes `≤ 5s` old), allowed `accuracy ≤ 35 m` and `speedAccuracy ≤ 4.0 m/s` for city streets and budget Android phones.
+- **Verification:** `FuelCalculatorTest` — **13/13 passed**.
+- **SHA-256:** `4fad054944d1fb18db7eebe0cf718c0ad58c947166c854a7bb7b0a4e318a127e`
 
 ## `v2.7.2` — Critical Fix: Editing a Vehicle No Longer Resets Fuel Logs *(1 Jan 2027, 9:08 PM IST)*
 - **Fixed `ON DELETE CASCADE` Wipe Bug:** Previously, editing a vehicle in **Garage → Edit** called `VehicleDao.upsert` using `@Insert(onConflict = OnConflictStrategy.REPLACE)`. In SQLite, `REPLACE` executes `DELETE` + `INSERT`, which triggered `ForeignKey.CASCADE` and erased all `fuel_logs`, `service_logs`, and `trip_logs` for that vehicle.

@@ -10,6 +10,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -28,8 +32,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 data class LiveRideState(
     val isServiceRunning: Boolean = false,
@@ -62,14 +68,16 @@ object RideTrackerBus {
     }
 }
 
-class AutoRideTrackerService : Service(), LocationListener {
+class AutoRideTrackerService : Service(), LocationListener, SensorEventListener {
 
     private lateinit var locationManager: LocationManager
+    private lateinit var sensorManager: SensorManager
+    private var motionSensor: Sensor? = null
+    private var isLinearAccelSensor = false
+    private var lastMotionTimestampMs = 0L
     private lateinit var repo: FuelRepository
 
     private var lastLocation: Location? = null
-    private var anchorLocation: Location? = null
-    private var anchorTimeMs: Long = 0L
     private var consecutiveMovingSamples = 0
     private var rideActive = false
     private var rideStartMs = 0L
@@ -88,6 +96,15 @@ class AutoRideTrackerService : Service(), LocationListener {
         super.onCreate()
         repo = FuelRepository(this)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val linear = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+        if (linear != null) {
+            motionSensor = linear
+            isLinearAccelSensor = true
+        } else {
+            motionSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            isLinearAccelSensor = false
+        }
         ensureChannel()
     }
 
@@ -142,8 +159,6 @@ class AutoRideTrackerService : Service(), LocationListener {
             ACTION_MANUAL_START -> {
                 if (!rideActive) {
                     lastLocation = null
-                    anchorLocation = null
-                    anchorTimeMs = 0L
                     beginRideSession(autoDetected = false, now = System.currentTimeMillis(), initialSpeedKmh = 0.0)
                 }
             }
@@ -160,6 +175,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             startForeground(NOTIFICATION_ID, notification)
         }
 
+        startMotionSensor()
         startGpsUpdates()
         RideTrackerBus.update {
             it.copy(
@@ -170,6 +186,36 @@ class AutoRideTrackerService : Service(), LocationListener {
         }
         return START_STICKY
     }
+
+    private fun startMotionSensor() {
+        val sensor = motionSensor ?: return
+        runCatching {
+            sensorManager.unregisterListener(this)
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+    }
+
+    private fun stopMotionSensor() {
+        runCatching { sensorManager.unregisterListener(this) }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        event ?: return
+        val x = event.values.getOrNull(0) ?: return
+        val y = event.values.getOrNull(1) ?: return
+        val z = event.values.getOrNull(2) ?: return
+        val mag = sqrt(x * x + y * y + z * z)
+        val isMoving = if (isLinearAccelSensor) {
+            mag >= 0.45f
+        } else {
+            abs(mag - SensorManager.GRAVITY_EARTH) >= 0.65f
+        }
+        if (isMoving) {
+            lastMotionTimestampMs = System.currentTimeMillis()
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun startGpsUpdates() {
         val hasFine = ContextCompat.checkSelfPermission(
@@ -182,17 +228,22 @@ class AutoRideTrackerService : Service(), LocationListener {
         runCatching {
             locationManager.removeUpdates(this)
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                // Fast 1-second, 0m polling so rides turn on right away even if toggled on while already moving
                 locationManager.requestLocationUpdates(
                     LocationManager.GPS_PROVIDER,
-                    2_000L,
-                    3f,
+                    1_000L,
+                    0f,
                     this
                 )
+                val cached = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                if (cached != null && System.currentTimeMillis() - cached.time <= 5_000L) {
+                    lastLocation = cached
+                }
             } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locationManager.requestLocationUpdates(
                     LocationManager.NETWORK_PROVIDER,
-                    3_000L,
-                    5f,
+                    2_000L,
+                    0f,
                     this
                 )
             } else {
@@ -235,43 +286,32 @@ class AutoRideTrackerService : Service(), LocationListener {
             accuracyMeters = accuracy
         )
 
-        // Auto-detect ride start only on real GPS movement >= 5 km/h with sustained net displacement (>=10m)
+        // Smart meter-free auto-ride trigger: instant at >=15 km/h, fast 2-fix trigger at >=12 km/h or (>=5 km/h + motion sensor)
         if (!rideActive) {
             val isGoodCandidate = isGpsProvider &&
                 accuracy <= FuelCalculator.AUTO_START_MAX_ACCURACY_METERS &&
                 speedKmh >= FuelCalculator.RIDE_START_SPEED_KMH &&
-                (!hasSpeedAcc || speedAccMps <= FuelCalculator.AUTO_START_MAX_SPEED_ACCURACY_MPS)
+                (!hasSpeedAcc || speedAccMps <= FuelCalculator.AUTO_START_MAX_SPEED_ACCURACY_MPS || speedKmh >= FuelCalculator.RIDE_FAST_START_SPEED_KMH)
 
             if (isGoodCandidate) {
-                val anchor = anchorLocation
-                if (anchor == null) {
-                    anchorLocation = location
-                    anchorTimeMs = now
-                    consecutiveMovingSamples = 1
-                } else {
-                    consecutiveMovingSamples++
-                    val elapsedMs = (now - anchorTimeMs).coerceAtLeast(0L)
-                    val displacement = anchor.distanceTo(location).toDouble()
-                    if (FuelCalculator.shouldConfirmAutoRideStart(
-                            isGpsProvider = isGpsProvider,
-                            accuracyMeters = accuracy,
-                            speedKmh = speedKmh,
-                            hasSpeedAccuracy = hasSpeedAcc,
-                            speedAccuracyMps = speedAccMps,
-                            consecutiveSamples = consecutiveMovingSamples,
-                            elapsedSinceAnchorMs = elapsedMs,
-                            netDisplacementMeters = displacement
-                        )
-                    ) {
-                        anchorLocation = null
-                        anchorTimeMs = 0L
-                        beginRideSession(autoDetected = true, now = now, initialSpeedKmh = speedKmh)
-                    }
+                consecutiveMovingSamples++
+                val sensorAvailable = motionSensor != null
+                val motionRecent = (now - lastMotionTimestampMs) <= FuelCalculator.MOTION_WINDOW_MS
+                if (FuelCalculator.shouldConfirmAutoRideStart(
+                        isGpsProvider = isGpsProvider,
+                        accuracyMeters = accuracy,
+                        speedKmh = speedKmh,
+                        hasSpeedAccuracy = hasSpeedAcc,
+                        speedAccuracyMps = speedAccMps,
+                        consecutiveSamples = consecutiveMovingSamples,
+                        motionSensorAvailable = sensorAvailable,
+                        motionDetectedRecently = motionRecent
+                    )
+                ) {
+                    beginRideSession(autoDetected = true, now = now, initialSpeedKmh = speedKmh)
                 }
             } else {
                 consecutiveMovingSamples = 0
-                anchorLocation = null
-                anchorTimeMs = 0L
             }
         } else {
             val movingFastEnough = speedKmh >= FuelCalculator.RIDE_STOP_SPEED_KMH
@@ -442,8 +482,6 @@ class AutoRideTrackerService : Service(), LocationListener {
 
     private fun resetTripCounters() {
         rideActive = false
-        anchorLocation = null
-        anchorTimeMs = 0L
         consecutiveMovingSamples = 0
         tripDistanceMeters = 0.0
         flushedTripMeters = 0.0
@@ -466,6 +504,7 @@ class AutoRideTrackerService : Service(), LocationListener {
     }
 
     private fun stopTrackingAndSelf() {
+        stopMotionSensor()
         runCatching { locationManager.removeUpdates(this) }
         RideTrackerBus.update {
             LiveRideState(
@@ -514,7 +553,7 @@ class AutoRideTrackerService : Service(), LocationListener {
             val odoPart = st.liveOdometerKm?.let { " · Odo: ${it.roundToInt()} km" } ?: ""
             "Trip: ${"%.2f".format(tripDistanceMeters / 1000.0)} km$odoPart"
         } else {
-            "Waiting for speed >= 5 km/h to auto-update odometer"
+            "Ready · auto-starts as soon as your vehicle moves"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -536,6 +575,7 @@ class AutoRideTrackerService : Service(), LocationListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopMotionSensor()
         runCatching { locationManager.removeUpdates(this) }
     }
 

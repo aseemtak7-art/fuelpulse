@@ -102,7 +102,7 @@ fun RideTrackerScreen(
         liveState.isRidingDetected ->
             if (hinglish) "RIDING DETECTED · Auto tracking" else "RIDING DETECTED · Auto tracking"
         liveState.isServiceRunning ->
-            if (hinglish) "AUTO-DETECT ON · ≥5 km/h + 10m move" else "AUTO-DETECT READY · ≥5 km/h + 10m move"
+            if (hinglish) "AUTO-DETECT ON · Gadi chalte hi start" else "AUTO-DETECT READY · Starts as you move"
         else ->
             if (hinglish) "Auto-Ride Tracking OFF" else "Auto-Ride Tracking OFF"
     }
@@ -149,9 +149,9 @@ fun RideTrackerScreen(
                     )
                     Text(
                         text = if (hinglish) {
-                            "Baithe rehne par GPS drift ignore hoga · ≥5 km/h & 10m move par auto start"
+                            "Phone motion + GPS speed (≥5 km/h) se gaadi chalte hi ride turant ON hogi"
                         } else {
-                            "Ignores stationary GPS drift · starts at ≥5 km/h with 10m real movement"
+                            "Motion sensor + GPS speed (≥5 km/h) starts your ride instantly — no meter wait"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
